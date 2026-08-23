@@ -1,0 +1,6 @@
+dg202604_interfaces/MessageContext context
+unique_identifier_msgs/UUID backend_instance_id
+unique_identifier_msgs/UUID backend_session_id
+dg202604_interfaces/SchemaVersion interface_version
+string<=128 config_hash
+uint64 revision

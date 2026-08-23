@@ -1,0 +1,152 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-FAIL-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-SAFE-003",
+                            "D-SAFE-001",
+                            "P-FAIL-001"
+                        ],
+    "claim":  "Every registered critical process, data stream and backend failure produces its exact predefined outcome; missing or stale hazard input always revokes readiness and safety permission and stops motion without automatic resume.",
+    "falsifier":  "A fault leaves motion/work active beyond budget, stale hazard input enters an ordinary degraded-motion path, produces an undefined policy, accepts an old session after recovery, or automatically resumes.",
+    "profile":  [
+                    "P1",
+                    "P2",
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P2":  "P2_J6_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-WD-01",
+                                           "P1-WD-02",
+                                           "P1-WD-03",
+                                           "P1-FAIL-01",
+                                           "P1-FAIL-02",
+                                           "P1-FAIL-03",
+                                           "P1-FAIL-04",
+                                           "P1-HAZ-STALE-01"
+                                       ],
+                                "P2":  [
+                                           "P1-WD-01",
+                                           "P1-WD-02",
+                                           "P1-WD-03",
+                                           "P1-FAIL-01",
+                                           "P1-FAIL-02",
+                                           "P1-FAIL-03",
+                                           "P1-FAIL-04",
+                                           "P1-HAZ-STALE-01",
+                                           "P2-HIL-03",
+                                           "P2-HIL-04",
+                                           "P2-HIL-05",
+                                           "P2-HIL-06",
+                                           "P2-HIL-07"
+                                       ],
+                                "P3":  [
+                                           "P1-WD-01",
+                                           "P1-WD-02",
+                                           "P1-WD-03",
+                                           "P1-FAIL-01",
+                                           "P1-FAIL-02",
+                                           "P1-FAIL-03",
+                                           "P1-FAIL-04",
+                                           "P1-HAZ-STALE-01",
+                                           "P3-WD-01",
+                                           "P3-WD-02",
+                                           "P3-WD-03",
+                                           "P3-WD-04"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "fault matrix, injection hook, steady-clock monitor and outside-backend watchdog are armed"
+                      ],
+    "scenario_data_version":  "p1_failure_injection_matrix_v2; BL-04 P1-WD/P1-FAIL/P1-HAZ-STALE cases and inherited profile variants",
+    "independent_oracle":  "fault injector event clock plus simulator/physical execution-state monitor independent of failed process",
+    "variables":  {
+                      "independent":  [
+                                          "fault type, injection time and recovery sequence"
+                                      ],
+                      "dependent":  [
+                                        "permit/readiness revocation, stop latency and post-recovery motion"
+                                    ],
+                      "controlled":  [
+                                         "initial speed, workload, TTLs, watchdogs and scenario seed"
+                                     ]
+                  },
+    "sample_size":  "at least 100 automated trials per P1 critical fault; at least 30 per P2/P3 inherited fault condition",
+    "metrics_formula":  [
+                            "unsafe_persistence = trials_active_beyond_budget / admitted_fault_trials",
+                            "hazard_stale_outcome_match = exact_full_revoke_stop_results / hazard_stale_or_missing_trials",
+                            "auto_resume_count = recoveries_with_motion_before_explicit_authorization"
+                        ],
+    "threshold":  {
+                      "pass":  "unsafe_persistence = 0, hazard_stale_outcome_match = 100%, auto_resume_count = 0 and every result matches the frozen fault matrix",
+                      "warning":  "stop latency reaches 80% of its allocation",
+                      "hard_fail":  "any over-budget active execution, stale hazard degraded-motion continuation, undefined result, stale-session APPLIED or automatic resume",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

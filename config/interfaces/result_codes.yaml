@@ -1,0 +1,111 @@
+schema_version: "1.0.0"
+manifest_id: dg202604_result_code_catalog
+catalog_version: "1.0.0"
+source_baseline:
+  document: DG-202604-BL-03
+  version: v1.1-baseline
+  sections: ["3.3", "4", "6", "7", "8", "9", "12"]
+
+message_binding:
+  type: dg202604_interfaces/msg/ResultCode
+  result_status_type: dg202604_interfaces/msg/ResultStatus
+  domain_field: domain
+  code_field: code
+  severity_field: severity
+  retryable_field: retryable
+  recovery_policy_field: recovery_policy
+  human_detail_type: string<=256
+  human_detail_field: detail
+  human_detail_may_drive_program_branch: false
+
+enum_binding:
+  severity:
+    INFO: {value: 0, message_constant: SEVERITY_INFO}
+    WARNING: {value: 1, message_constant: SEVERITY_WARNING}
+    ERROR: {value: 2, message_constant: SEVERITY_ERROR}
+    CRITICAL: {value: 3, message_constant: SEVERITY_CRITICAL}
+  recovery_policy:
+    NONE: {value: 0, message_constant: RECOVERY_NONE}
+    RETRY: {value: 1, message_constant: RECOVERY_RETRY}
+    RECONFIGURE: {value: 2, message_constant: RECOVERY_RECONFIGURE}
+    RESTART: {value: 3, message_constant: RECOVERY_RESTART}
+    OPERATOR: {value: 4, message_constant: RECOVERY_OPERATOR}
+
+domains:
+  COMMON:
+    codes:
+      0: {name: OK, severity: INFO, retryable: false, recovery_policy: NONE}
+      1: {name: INVALID_ARGUMENT, severity: ERROR, retryable: false, recovery_policy: NONE}
+      2: {name: NOT_READY, severity: WARNING, retryable: true, recovery_policy: RETRY}
+      3: {name: BUSY, severity: WARNING, retryable: true, recovery_policy: RETRY}
+      4: {name: CONFLICT, severity: ERROR, retryable: false, recovery_policy: OPERATOR}
+      5: {name: UNAUTHORIZED, severity: ERROR, retryable: false, recovery_policy: OPERATOR}
+      6: {name: UNSUPPORTED, severity: ERROR, retryable: false, recovery_policy: RECONFIGURE}
+      7: {name: TIMEOUT, severity: ERROR, retryable: true, recovery_policy: RETRY}
+      8: {name: INTERNAL_ERROR, severity: ERROR, retryable: true, recovery_policy: RESTART}
+      9: {name: CANCELED, severity: INFO, retryable: false, recovery_policy: NONE}
+
+  MISSION:
+    codes:
+      1: {name: INVALID_TRANSITION, severity: ERROR, retryable: false, recovery_policy: OPERATOR}
+      2: {name: SAFETY_DENIED, severity: WARNING, retryable: true, recovery_policy: RETRY}
+      3: {name: PLAN_NOT_FOUND, severity: ERROR, retryable: false, recovery_policy: OPERATOR}
+      4: {name: PLAN_HASH_MISMATCH, severity: ERROR, retryable: false, recovery_policy: RECONFIGURE}
+      5: {name: STOPPED, severity: WARNING, retryable: false, recovery_policy: OPERATOR}
+      6: {name: FAILED, severity: ERROR, retryable: false, recovery_policy: OPERATOR}
+
+  SAFETY:
+    codes:
+      1: {name: DENY_ACTIVE, severity: WARNING, retryable: true, recovery_policy: RETRY}
+      2: {name: FAULT_ACTIVE, severity: CRITICAL, retryable: false, recovery_policy: OPERATOR}
+      3: {name: VEHICLE_NOT_STOPPED, severity: ERROR, retryable: true, recovery_policy: RETRY}
+      4: {name: WORK_DEVICE_UNSAFE, severity: ERROR, retryable: true, recovery_policy: RETRY}
+      5: {name: PHYSICAL_ESTOP_NOT_RESET, severity: CRITICAL, retryable: false, recovery_policy: OPERATOR}
+      6: {name: STALE_INPUT, severity: CRITICAL, retryable: true, recovery_policy: RETRY}
+      7: {name: SESSION_MISMATCH, severity: ERROR, retryable: true, recovery_policy: RECONFIGURE}
+      8: {name: COMMAND_EXPIRED, severity: ERROR, retryable: true, recovery_policy: RETRY}
+      9: {name: PRIORITY_NOT_ALLOWED, severity: ERROR, retryable: false, recovery_policy: RECONFIGURE}
+      10: {name: UNREGISTERED_SOURCE, severity: ERROR, retryable: false, recovery_policy: RECONFIGURE}
+
+  TRANSPORT:
+    codes:
+      1: {name: SESSION_CLOSED, severity: ERROR, retryable: true, recovery_policy: RETRY}
+      2: {name: SESSION_DEGRADED, severity: WARNING, retryable: true, recovery_policy: RETRY}
+      3: {name: STALE_SAMPLE, severity: ERROR, retryable: true, recovery_policy: RETRY}
+      4: {name: SEQUENCE_REGRESSION, severity: ERROR, retryable: true, recovery_policy: RECONFIGURE}
+      5: {name: TIME_UNCERTAIN, severity: ERROR, retryable: true, recovery_policy: RECONFIGURE}
+      6: {name: TRUTH_ROUTE_VIOLATION, severity: CRITICAL, retryable: false, recovery_policy: OPERATOR}
+
+  BACKEND:
+    codes:
+      1: {name: SESSION_MISMATCH, severity: ERROR, retryable: true, recovery_policy: RECONFIGURE}
+      2: {name: COMMAND_REJECTED, severity: ERROR, retryable: true, recovery_policy: RETRY}
+      3: {name: COMMAND_EXPIRED, severity: ERROR, retryable: true, recovery_policy: RETRY}
+      4: {name: CAPABILITY_UNAVAILABLE, severity: ERROR, retryable: false, recovery_policy: RECONFIGURE}
+      5: {name: WATCHDOG_STOP, severity: CRITICAL, retryable: false, recovery_policy: OPERATOR}
+
+  WORK:
+    codes:
+      1: {name: DEVICE_FAULT, severity: ERROR, retryable: false, recovery_policy: OPERATOR}
+      2: {name: CAPACITY_FULL, severity: WARNING, retryable: false, recovery_policy: OPERATOR}
+      3: {name: LOW_ENERGY, severity: WARNING, retryable: false, recovery_policy: OPERATOR}
+      4: {name: VERIFICATION_INCONCLUSIVE, severity: WARNING, retryable: true, recovery_policy: RETRY}
+      5: {name: RETRY_EXHAUSTED, severity: ERROR, retryable: false, recovery_policy: OPERATOR}
+
+  INTERFACE:
+    codes:
+      1: {name: SCHEMA_MISMATCH, severity: ERROR, retryable: false, recovery_policy: RECONFIGURE}
+      2: {name: QOS_MISMATCH, severity: ERROR, retryable: false, recovery_policy: RECONFIGURE}
+      3: {name: AUTHORITY_MISMATCH, severity: CRITICAL, retryable: false, recovery_policy: RECONFIGURE}
+      4: {name: REGISTRY_MISMATCH, severity: ERROR, retryable: false, recovery_policy: RECONFIGURE}
+      5: {name: TF_AUTHORITY_CONFLICT, severity: CRITICAL, retryable: false, recovery_policy: OPERATOR}
+
+hard_invariants:
+  domain_max_length: 32
+  domain_code_pair_unique: true
+  code_name_unique_within_domain: true
+  existing_pair_meaning_immutable: true
+  removed_codes_must_remain_reserved: true
+  severity_and_recovery_resolve_to_message_enums: true
+  unknown_domain_or_code_effect: REJECT_AS_INTERFACE_CONTRACT_VIOLATION
+  human_detail_may_not_override_catalog: true

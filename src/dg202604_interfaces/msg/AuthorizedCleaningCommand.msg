@@ -1,0 +1,10 @@
+dg202604_interfaces/CommandMetadata metadata
+dg202604_interfaces/FreshnessMetadata freshness
+unique_identifier_msgs/UUID origin_command_id
+unique_identifier_msgs/UUID target_backend_session_id
+unique_identifier_msgs/UUID execution_authorization_id
+unique_identifier_msgs/UUID safety_permit_id
+unique_identifier_msgs/UUID readiness_lease_id
+dg202604_interfaces/CleaningCommand command
+dg202604_interfaces/WorkSafetyLimits applied_limits
+dg202604_interfaces/ResultStatus authorization_status

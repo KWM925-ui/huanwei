@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0.0",
+  "fixture_id": "P1-00-MINIMAL-CONTRACT-BINDING",
+  "fixture_version": "1.0.0",
+  "scope": "MECHANISM_ONLY_NOT_FUNCTIONAL_TEST_EVIDENCE",
+  "testspec_references": [
+    "T-IFACE-01",
+    "T-PROFILE-01",
+    "T-TRACE-01"
+  ],
+  "contract": {
+    "interface_package": "dg202604_interfaces",
+    "package_version": "0.1.0",
+    "idl_source_tree": {
+      "algorithm": "sha256(canonical-json([{path,sha256}]))",
+      "file_count": 64,
+      "sha256": "0682348c55cc4c199195be0189de6ecc37f137276ac370ff3580d785235e93af"
+    },
+    "machine_manifest_tree": {
+      "algorithm": "sha256(canonical-json([{path,sha256}]))",
+      "file_count": 6,
+      "sha256": "57de758ae5cd3dfd29798b8f4d9a8b2d50c59585996d13e47b2ccb38d720b94e"
+    }
+  },
+  "session": {
+    "session_id": "00000000-0000-4000-8000-000000000100"
+  },
+  "scenario": {
+    "path": "tests/fixtures/p1_00/scenario.json",
+    "scenario_id": "P1-00-BINDING-SMOKE",
+    "scenario_version": "1.0.0",
+    "sha256": "9f884f6fc6783a60fd37e8d61db3c71ccdc69b98b5e3ddcbb9063f70cc5f5bb9"
+  },
+  "oracle": {
+    "descriptor_path": "tests/fixtures/p1_00/oracle.json",
+    "descriptor_sha256": "5a6fd83decb4a146ba686cebee222faab68abac5033c26ac1a24f172c2711632",
+    "oracle_id": "P1-00-BINDING-ORACLE",
+    "oracle_version": "1.0.0",
+    "implementation_path": "scripts/p1_00_oracle.py",
+    "implementation_sha256": "1680618d4a35f53314819e1303116b467616c0d87ac622deb10d9eb5220f9f1b",
+    "entrypoint": "evaluate"
+  }
+}

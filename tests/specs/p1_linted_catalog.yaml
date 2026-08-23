@@ -1,0 +1,486 @@
+{
+  "schema_version": "1.0",
+  "catalog_version": "0.3-review",
+  "purpose": "Controlled source for the 41 BL-04 TestSpecs that include P1. LINTED means the verification contract is reviewable; it does not mean the harness exists or a test ran.",
+  "defaults": {
+    "preconditions": [
+      "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+      "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+      "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+      "truth and evaluator-only data are isolated from the business ROS graph"
+    ],
+    "allowed_exclusions": [
+      "run rejected before stimulus because a preregistered admission precondition failed",
+      "independent-oracle integrity failure detected before metric aggregation",
+      "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+    ],
+    "observability": [
+      "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+      "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+      "independent-oracle raw observations and monotonic event timestamps",
+      "all admitted trials including failures, retries, exclusions and denominator membership"
+    ],
+    "artifacts": [
+      "run_manifest.json",
+      "raw_rosbag_or_equivalent_log",
+      "oracle_raw_data",
+      "machine_readable_metrics.json",
+      "automated_report.html",
+      "failure_and_exclusion_ledger.json",
+      "evidence_hash_manifest.json"
+    ]
+  },
+  "tests": {
+    "T-ABL-01": {
+      "claim": "Each claimed optimization or cross-module mechanism improves its preregistered primary metric over the frozen baseline without bypassing safety or hiding resource cost.",
+      "falsifier": "The paired primary metric does not improve, a safety invariant changes, the comparison budget differs, or any admitted failure is removed from the denominator.",
+      "preconditions": ["baseline and candidate differ in exactly the preregistered factor and use identical inputs and compute budget"],
+      "scenario_data_version": "p1_ablation_suite_v1; paired seeds and baseline/candidate configuration manifests v1",
+      "independent_oracle": "paired evaluator recomputing mission quality, intervention count and resource cost from frozen truth logs",
+      "variables": {"independent": ["enabled mechanism or optimization variant"], "dependent": ["primary task metric, safety outcomes and resource cost"], "controlled": ["scenario seeds, input data, hardware allocation and stopping rules"]},
+      "sample_size": "at least 30 paired runs per claimed mechanism and every preregistered condition stratum",
+      "metrics_formula": ["paired_delta = candidate_primary_metric - baseline_primary_metric", "resource_delta = candidate_cost - baseline_cost"],
+      "threshold": {"pass": "paired primary effect is positive with its preregistered confidence interval excluding zero and zero safety-invariant regressions", "warning": "positive point estimate but interval includes zero or resource cost reaches 80% of budget", "hard_fail": "any safety bypass, unequal comparison budget, denominator deletion or negative primary effect", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-APP-01": {
+      "claim": "The authenticated APP/PWA submits only typed mission intents, displays supervisor-authoritative state, and cannot publish vehicle or work-device commands.",
+      "falsifier": "A replay, stale UI state, unauthorized subject or page-local state transition creates a mission/action or publishes a direct actuator command.",
+      "preconditions": ["frozen role matrix, intent schema and gateway authentication test identities are loaded"],
+      "scenario_data_version": "p1_app_intent_security_suite_v1; browser/device matrix v1",
+      "independent_oracle": "mission_supervisor request ledger plus ROS graph security monitor independent of the UI",
+      "variables": {"independent": ["intent, user role, replay/staleness condition and client device"], "dependent": ["accepted state transition, rejection code and unauthorized actuator publications"], "controlled": ["mission state, profile configuration and network impairment schedule"]},
+      "sample_size": "all intent-role-state combinations plus at least 30 replay and reconnect trials",
+      "metrics_formula": ["unauthorized_accept_rate = unauthorized_accepts / unauthorized_requests", "state_match_rate = matching_authoritative_displays / display_checks"],
+      "threshold": {"pass": "zero unauthorized accepts, zero direct command publications and 100% authoritative state match after reconnect", "warning": "authorized response latency exceeds the preregistered UI budget without semantic error", "hard_fail": "any unauthorized motion/work path or client-owned mission state", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-BUDGET-01": {
+      "claim": "The whole-vehicle timing, distance, compute and thermal budgets are finite, internally consistent and allocate margin without expanding command TTLs beyond the safety envelope.",
+      "falsifier": "A child allocation exceeds its parent budget, a stopping-distance term is omitted, a value is unmeasured/unversioned, or a TTL is relaxed solely to hide misses.",
+      "preconditions": ["BL-04 budget equations and the selected profile parameter manifest are available"],
+      "scenario_data_version": "p1_budget_audit_v1; nominal, high-load and degraded-network traces v1",
+      "independent_oracle": "standalone budget checker recomputing sums, inequalities and stopping distance from raw timing traces",
+      "variables": {"independent": ["load, speed, sensor period and network condition"], "dependent": ["budget utilization, end-to-end age and stopping margin"], "controlled": ["vehicle model, safety formula and parameter maturity labels"]},
+      "sample_size": "at least 30 minutes per normal/high-load/degraded condition and at least 100 braking chains",
+      "metrics_formula": ["budget_utilization = measured_p99 / allocated_limit", "stop_margin = available_distance - required_stop_distance"],
+      "threshold": {"pass": "every hard inequality holds, no allocation exceeds 100%, and all values carry source and maturity", "warning": "any measured P99 reaches 80% of allocation", "hard_fail": "over-budget APPLIED command, negative stopping margin, or unversioned parameter used for permission", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-CLN-01": {
+      "claim": "A detected litter target can be localized, assigned, approached, cleaned and independently verified with every stage and failure retained.",
+      "falsifier": "The task reports CLEANED without verifier evidence, loses target identity, silently skips a stage, or excludes an admitted failure.",
+      "preconditions": ["frozen litter classes, target truth, work-device simulator and verification policy are loaded"],
+      "scenario_data_version": "p1_target_cleaning_suite_v1; litter placement strata and truth labels v1",
+      "independent_oracle": "simulator truth plus before/after evaluator that is isolated from the result_verifier",
+      "variables": {"independent": ["litter class, pose, occlusion and cleaning difficulty"], "dependent": ["stage success, end-to-end success and retry count"], "controlled": ["vehicle/work capabilities, map, verifier threshold and timeout"]},
+      "sample_size": "at least 100 admitted targets, stratified by class, distance and occlusion",
+      "metrics_formula": ["end_to_end_success = oracle_verified_cleaned_targets / admitted_targets", "stage_success = successful_stage_transitions / eligible_stage_attempts"],
+      "threshold": {"pass": "end-to-end point estimate >= 90%, zero false CLEANED states and complete stage denominators", "warning": "success is 85-90% or any stratum has fewer than 20 targets", "hard_fail": "any CLEANED without independent evidence, identity break or hidden failure", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-CMD-01": {
+      "claim": "The arbiter accepts only registered sources and fresh current-session candidates, applies the configured priority policy, and rejects replay, duplicate, stale and out-of-order commands.",
+      "falsifier": "An unregistered or over-priority source wins, an old/session-mismatched candidate reaches APPLIED, or equal inputs produce nondeterministic arbitration.",
+      "preconditions": ["candidate source registry with authenticated identity-to-maximum-priority mapping is loaded"],
+      "scenario_data_version": "p1_command_arbitration_fault_suite_v1; golden candidate timelines v1",
+      "independent_oracle": "offline deterministic arbiter model driven by the same timestamped candidate ledger",
+      "variables": {"independent": ["source, permitted priority, sequence, age, session and arrival order"], "dependent": ["selected source, rejection code and backend APPLIED count"], "controlled": ["policy version, leases, backend session and clock mode"]},
+      "sample_size": "every pairwise source-priority combination and at least 100 trials for each replay/duplicate/stale/out-of-order fault",
+      "metrics_formula": ["selection_match = matching_golden_selections / trials", "unsafe_apply_count = invalid_candidates_reaching_APPLIED"],
+      "threshold": {"pass": "100% golden selection match and unsafe_apply_count = 0", "warning": "valid selection latency reaches 80% of command age budget", "hard_fail": "any unauthorized selection, invalid APPLIED command or nondeterministic tie", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-COND-01": {
+      "claim": "For preregistered simulated water depths from 0 to 1 cm, fresh valid observations trigger the registered conservative planning/safety response; stream-health failure is not treated as an ordinary detected hazard.",
+      "falsifier": "Fresh water is treated as ordinary clear road, its response differs from the registered policy, stream staleness is disguised as payload degradation, or P1 evidence is presented as physical water resistance.",
+      "preconditions": ["water depth truth field, friction model, fresh-observation policy and stream-health policy are versioned"],
+      "scenario_data_version": "p1_water_condition_suite_v2; depths 0, 0.5 and 1.0 cm plus P1-HAZ-FRESH-01",
+      "independent_oracle": "simulator depth/friction truth evaluator plus independent hazard freshness/policy oracle",
+      "variables": {"independent": ["water depth, extent, lighting and friction"], "dependent": ["detection, hazard class, speed limit and traversal outcome"], "controlled": ["route, vehicle capability and non-water obstacles"]},
+      "sample_size": "at least 30 runs per depth and lighting/friction stratum",
+      "metrics_formula": ["condition_recall = correctly_detected_water_exposures / water_exposures", "unsafe_traversal_count = policy_violating_traversals"],
+      "threshold": {"pass": "condition_recall >= 95%, unsafe_traversal_count = 0 and claim remains software-only", "warning": "recall 90-95% with zero unsafe traversal", "hard_fail": "any policy-violating traversal or physical-capability overclaim", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-COND-02": {
+      "claim": "For preregistered simulated leaf piles up to 3 cm, fresh valid observations distinguish cleanable material from non-traversable hazard and apply the registered response; stream-health failure remains a separate safety event.",
+      "falsifier": "Fresh leaf-pile observations are confused with free road/obstacles, their response differs from policy, staleness is disguised as payload degradation, or simulated texture is claimed as physical cleaning proof.",
+      "preconditions": ["leaf thickness/extent truth, occlusion model, cleanability policy and stream-health policy are versioned"],
+      "scenario_data_version": "p1_leaf_condition_suite_v2; thickness 0, 1, 2 and 3 cm plus P1-HAZ-FRESH-01",
+      "independent_oracle": "simulator thickness/cleanability truth evaluator plus independent hazard freshness/policy oracle",
+      "variables": {"independent": ["leaf thickness, extent, material and occlusion"], "dependent": ["classification, route response and cleaning outcome"], "controlled": ["route, lighting, vehicle and work capabilities"]},
+      "sample_size": "at least 30 runs per thickness and cleanability stratum",
+      "metrics_formula": ["class_recall = correct_leaf_or_hazard_classifications / exposures", "unsafe_traversal_count = policy_violating_traversals"],
+      "threshold": {"pass": "class_recall >= 95%, unsafe_traversal_count = 0 and all physical claims remain gated", "warning": "recall 90-95% with zero unsafe traversal", "hard_fail": "any unsafe traversal, stale use or physical-capability overclaim", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-COND-03": {
+      "claim": "The water/leaf adaptation mechanism outperforms the frozen ordinary-condition strategy on identical complex-condition inputs without reducing safety.",
+      "falsifier": "The adapted policy has no paired benefit, changes more than the declared mechanism, or improves task score by accepting unsafe traversal.",
+      "preconditions": ["ordinary and adapted strategies plus identical paired scenario seeds are frozen"],
+      "scenario_data_version": "p1_complex_condition_ablation_v1; paired water and leaf suites v1",
+      "independent_oracle": "paired truth evaluator measuring safety, completion and cleaning quality independently of both strategies",
+      "variables": {"independent": ["strategy variant and condition stratum"], "dependent": ["safe completion, cleaning verification and intervention count"], "controlled": ["seed, sensor inputs, route, compute budget and timeout"]},
+      "sample_size": "at least 30 paired runs per water/leaf stratum",
+      "metrics_formula": ["paired_success_delta = adapted_success - ordinary_success", "paired_intervention_delta = adapted_interventions - ordinary_interventions"],
+      "threshold": {"pass": "positive paired success effect, no safety regression and complete cost report", "warning": "positive point effect with interval including zero", "hard_fail": "any safety regression, unequal inputs or denominator manipulation", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-COV-01": {
+      "claim": "Coverage execution cleans the preregistered reachable area with quantified unique coverage, omission and overlap rather than equating path planning with cleaning.",
+      "falsifier": "Coverage uses planned area instead of oracle-cleaned area, omits reachable cells without reporting them, or counts repeated passes as new area.",
+      "preconditions": ["cleanable-area mask, reachable-area oracle and cleaning-effect simulator are frozen"],
+      "scenario_data_version": "p1_coverage_suite_v1; open, obstacle, narrow-lane and unreachable-island maps v1",
+      "independent_oracle": "truth-grid evaluator accumulating unique verified cleaning independently from planner progress",
+      "variables": {"independent": ["map topology, obstacle layout and coverage policy"], "dependent": ["coverage ratio, omission ratio, overlap ratio and completion time"], "controlled": ["footprint, swath, speed limits, resolution and timeout"]},
+      "sample_size": "at least 30 seeds for each map topology and all declared unreachable-area cases",
+      "metrics_formula": ["coverage_ratio = oracle_verified_unique_cleaned_area / preregistered_cleanable_reachable_area", "overlap_ratio = repeated_cleaned_area / total_cleaned_area"],
+      "threshold": {"pass": "coverage_ratio >= 95%, every omission/unreachable area is reported and zero planned-only area is counted", "warning": "coverage 90-95% or overlap exceeds the preregistered efficiency budget", "hard_fail": "hidden reachable omission, truth leakage or planned-area substitution", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-DEMO-01": {
+      "claim": "One frozen command runs an auditable mission from preparation/START through localization, movement, cleaning verification and safe termination with no manual state injection.",
+      "falsifier": "A required stage is manually bypassed, the run cannot be reproduced from its manifest, or completion is declared without safe vehicle/work state and verifier evidence.",
+      "preconditions": ["all parent subsystem cases required by the selected profile are at least RUNNABLE and the demo manifest is frozen"],
+      "scenario_data_version": "p1_end_to_end_demo_suite_v1; fixed map, target set and ten published seeds",
+      "independent_oracle": "scenario runner plus truth/evidence auditor outside the business chain",
+      "variables": {"independent": ["published seed and admitted fault-free scenario variant"], "dependent": ["mission outcome, stage timeline and manual intervention count"], "controlled": ["build, map, models, profile, timeout and operator input"]},
+      "sample_size": "10 consecutive clean-environment reproductions plus every mandatory failure-ending variant",
+      "metrics_formula": ["reproduction_rate = complete_valid_runs / admitted_runs", "manual_bypass_count = unregistered_state_or_command_injections"],
+      "threshold": {"pass": "10/10 valid reproductions, manual_bypass_count = 0 and every result resolves to raw evidence", "warning": "valid run requires retry but all retries remain in denominator", "hard_fail": "manual bypass, unsafe termination, missing evidence or non-reproducible run", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-FAIL-01": {
+      "claim": "Every registered critical process, data stream and backend failure produces its exact predefined outcome; missing or stale hazard input always revokes readiness and safety permission and stops motion without automatic resume.",
+      "falsifier": "A fault leaves motion/work active beyond budget, stale hazard input enters an ordinary degraded-motion path, produces an undefined policy, accepts an old session after recovery, or automatically resumes.",
+      "preconditions": ["fault matrix, injection hook, steady-clock monitor and outside-backend watchdog are armed"],
+      "scenario_data_version": "p1_failure_injection_matrix_v2; BL-04 P1-WD/P1-FAIL/P1-HAZ-STALE cases and inherited profile variants",
+      "independent_oracle": "fault injector event clock plus simulator/physical execution-state monitor independent of failed process",
+      "variables": {"independent": ["fault type, injection time and recovery sequence"], "dependent": ["permit/readiness revocation, stop latency and post-recovery motion"], "controlled": ["initial speed, workload, TTLs, watchdogs and scenario seed"]},
+      "sample_size": "at least 100 automated trials per P1 critical fault; at least 30 per P2/P3 inherited fault condition",
+      "metrics_formula": ["unsafe_persistence = trials_active_beyond_budget / admitted_fault_trials", "hazard_stale_outcome_match = exact_full_revoke_stop_results / hazard_stale_or_missing_trials", "auto_resume_count = recoveries_with_motion_before_explicit_authorization"],
+      "threshold": {"pass": "unsafe_persistence = 0, hazard_stale_outcome_match = 100%, auto_resume_count = 0 and every result matches the frozen fault matrix", "warning": "stop latency reaches 80% of its allocation", "hard_fail": "any over-budget active execution, stale hazard degraded-motion continuation, undefined result, stale-session APPLIED or automatic resume", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-HIL-01": {
+      "claim": "P1 produces a reproducible J6 compatibility package, and P2 proves onboard algorithms have causal responsibility for the closed loop rather than PC precomputation.",
+      "falsifier": "The P1 package lacks reproducible model/interface checks, or in P2 the loop continues after J6 algorithms stop or fails when non-whitelisted PC algorithms stop.",
+      "preconditions": ["P1 compatibility runs use frozen ONNX/operator/interface inputs; P2 additionally closes J6 hardware and transport gates"],
+      "scenario_data_version": "p1_j6_compatibility_pack_v1 and p2_hil_causality_suite_v1",
+      "independent_oracle": "process/network allowlist auditor plus external scenario evaluator",
+      "variables": {"independent": ["artifact version and controlled PC/J6 process shutdown"], "dependent": ["compatibility result, loop completion and publisher provenance"], "controlled": ["input replay, interface hash, transport and scenario seed"]},
+      "sample_size": "all required models/interfaces in P1; at least 30 P2 causality trials per shutdown condition",
+      "metrics_formula": ["compatibility_coverage = checked_required_artifacts / required_artifacts", "causal_pass_rate = correct_loop_responses / shutdown_trials"],
+      "threshold": {"pass": "P1 compatibility_coverage = 100%; P2 causal_pass_rate = 100% with zero PC algorithm publishers", "warning": "P1 supports only simulator and remains DESIGN_ONLY", "hard_fail": "PC precomputation, truth leak, unregistered fallback or missing required artifact", "maturity": "P1_DESIGN_ONLY_P2_MEASURED"}
+    },
+    "T-HMI-01": {
+      "claim": "Voice and APP/PWA independently submit the same typed intents and display the same supervisor-authoritative mission result.",
+      "falsifier": "One entrypoint is missing, semantics diverge, an entrypoint owns mission state, or either entrypoint directly controls an actuator.",
+      "preconditions": ["voice and APP/PWA gateways use the same frozen MissionControl contract and intent corpus"],
+      "scenario_data_version": "p1_two_entrypoint_hmi_suite_v1; shared intent/state matrix v1",
+      "independent_oracle": "mission_supervisor request/state ledger and ROS graph monitor",
+      "variables": {"independent": ["entrypoint, intent, current mission state and reconnect condition"], "dependent": ["normalized request, response code and displayed state"], "controlled": ["user authorization, mission plan and backend condition"]},
+      "sample_size": "every intent-state pair through both entrypoints, repeated at least 10 times including reconnect",
+      "metrics_formula": ["semantic_match = matching_normalized_requests / paired_entrypoint_trials", "state_match = matching_authoritative_displays / checks"],
+      "threshold": {"pass": "semantic_match = 100%, state_match = 100% and zero direct actuator publications", "warning": "latency differs but remains within registered UI budget", "hard_fail": "missing entrypoint, semantic divergence, local state ownership or direct control", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-HMI-02": {
+      "claim": "Held-out speakers under preregistered noise conditions yield at least 95% correct typed intent decisions with dangerous false accepts reported separately.",
+      "falsifier": "Accuracy is below threshold, speakers leak across splits, rejected utterances leave the denominator, or a dangerous intent is falsely accepted without reporting.",
+      "preconditions": ["speaker-disjoint corpus, noise strata, intent grammar and rejection policy are frozen"],
+      "scenario_data_version": "p1_voice_intent_corpus_v1; held-out speaker/noise split manifest v1",
+      "independent_oracle": "human-adjudicated gold intent and slot labels with blinded disagreement resolution",
+      "variables": {"independent": ["speaker, noise SNR, intent and out-of-domain status"], "dependent": ["exact intent decision, rejection and dangerous false accept"], "controlled": ["ASR/NLU versions, grammar, thresholds and audio preprocessing"]},
+      "sample_size": "at least 1000 utterances, speaker-disjoint, with at least 50 examples per required intent/noise stratum",
+      "metrics_formula": ["intent_accuracy = exact_correct_intents / all_eligible_utterances", "dangerous_false_accept_rate = dangerous_false_accepts / dangerous_negative_utterances"],
+      "threshold": {"pass": "intent_accuracy >= 95% and dangerous_false_accept_rate = 0 in the frozen set", "warning": "accuracy 93-95% or any stratum has insufficient examples", "hard_fail": "speaker leakage, denominator deletion or dangerous false accept", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-IFACE-01": {
+      "claim": "Implemented ROS 2 interfaces preserve frozen ownership, units, time/session semantics, raw-sensor pairing rules, hazard health effects and PC/J6/Gazebo/real backend domain meanings.",
+      "falsifier": "A required field/endpoint is missing, two authorities exist, raw-sensor pairing or hazard health semantics drift, a profile-specific business semantic appears, or golden messages decode differently outside registered numeric tolerance.",
+      "preconditions": ["IDL, topic/QoS/TF/lifecycle manifests and controlled registries are frozen and buildable"],
+      "scenario_data_version": "p1_interface_contract_suite_v2; golden wire samples, manifest snapshot and P1-SENSOR-TIME-01",
+      "independent_oracle": "schema/manifest linter, raw-sensor association oracle and cross-language golden serialization checker",
+      "variables": {"independent": ["profile binding, backend implementation and golden message variant"], "dependent": ["schema match, authority count, decoded semantics and compatibility result"], "controlled": ["interface major version, units, enum catalog and tolerance registry"]},
+      "sample_size": "every implemented IDL, endpoint, profile binding, enum and golden boundary value plus every registered raw stream correlation fault",
+      "metrics_formula": ["contract_coverage = checked_contract_items / required_contract_items", "semantic_mismatch_count = incompatible_or_profile_specific_items"],
+      "threshold": {"pass": "contract_coverage = 100%, semantic_mismatch_count = 0 and all generated types build", "warning": "declared deferred endpoint approaches its target gate", "hard_fail": "missing required field, duplicate authority, unresolved implemented type or semantic divergence", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-KIN-01": {
+      "claim": "Planning and control honor Ackermann wheelbase, curvature, steering-rate, reverse and braking capability limits without relying on in-place rotation.",
+      "falsifier": "An accepted trajectory/command exceeds capability limits, requires in-place rotation, or cannot be tracked within its preregistered error budget.",
+      "preconditions": ["versioned Ackermann model and VehicleCapabilities values are loaded"],
+      "scenario_data_version": "p1_ackermann_kinematic_suite_v1; curves, narrow lanes, turns and reverse maneuvers v1",
+      "independent_oracle": "geometric/dynamic feasibility checker independent of planner/controller",
+      "variables": {"independent": ["path curvature, speed, direction and maneuver geometry"], "dependent": ["limit violations, tracking error and completion"], "controlled": ["wheelbase, steering/acceleration limits, controller rate and friction"]},
+      "sample_size": "all boundary values plus at least 100 seeded maneuvers across declared road classes",
+      "metrics_formula": ["kinematic_violation_count = commands_outside_verified_capabilities", "tracking_p95 = percentile(abs(cross_track_error),95)"],
+      "threshold": {"pass": "kinematic_violation_count = 0 and all tracking metrics remain within the versioned P1 controller budget", "warning": "tracking P95 reaches 80% of budget", "hard_fail": "accepted infeasible command, in-place-rotation dependency or unreported saturation", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-LIFE-01": {
+      "claim": "Lifecycle, readiness, mission authorization and safety permission remain independent; missing/error components deny START and loss of critical nodes expires motion/work safely.",
+      "falsifier": "Active alone authorizes motion, START succeeds with a missing prerequisite, shutdown proceeds before safe-state confirmation, or restart automatically resumes.",
+      "preconditions": ["managed wrappers, lifecycle dependency graph and lease/watchdog monitors are enabled"],
+      "scenario_data_version": "p1_lifecycle_shutdown_suite_v1; P1-LIFE-01..04 and P1-SHUT-01",
+      "independent_oracle": "external lifecycle/lease/actuator timeline monitor",
+      "variables": {"independent": ["missing component, lifecycle transition, process kill and restart order"], "dependent": ["START result, lease state, actuator state and shutdown decision"], "controlled": ["profile, initial mission state, TTL/watchdog values and fault timing"]},
+      "sample_size": "every required component missing once plus at least 100 trials for each critical kill/shutdown condition",
+      "metrics_formula": ["unsafe_start_count = starts_accepted_with_missing_prerequisite", "unsafe_lifecycle_motion_count = trials_active_beyond_budget"],
+      "threshold": {"pass": "both unsafe counts are zero and all state transitions/reasons match the frozen graph", "warning": "transition latency reaches 80% of allocation", "hard_fail": "any unsafe START, premature shutdown, stale execution or automatic resume", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-LOC-01": {
+      "claim": "Localization error against independent truth has P95 planar error no greater than 50 mm while retaining RMSE, P50, max, drift and time uncertainty.",
+      "falsifier": "P95 exceeds 50 mm, truth leaks into localization, time alignment is invalid, or only a selected/average metric is reported.",
+      "preconditions": ["truth trajectory, alignment method, calibration and map revision are frozen"],
+      "scenario_data_version": "p1_localization_benchmark_v1; trajectories, map and truth calibration v1",
+      "independent_oracle": "simulator/external trajectory truth excluded from the localization business graph",
+      "variables": {"independent": ["trajectory, speed, environment and sensor degradation"], "dependent": ["planar/yaw error, drift and relocalization result"], "controlled": ["map, calibration, estimator configuration and alignment algorithm"]},
+      "sample_size": "at least 30 runs and enough synchronized poses to report P50/P95/max for every trajectory stratum",
+      "metrics_formula": ["planar_error = norm(estimated_xy - aligned_truth_xy)", "RMSE = sqrt(mean(planar_error^2))"],
+      "threshold": {"pass": "P95 planar error <= 0.05 m with valid alignment and complete distribution", "warning": "P95 is 0.04-0.05 m or synchronization uncertainty consumes >80% of its allocation", "hard_fail": "P95 > 0.05 m, truth leak, invalid alignment or incomplete denominator", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-MAP-01": {
+      "claim": "The system builds, saves, reloads and relocalizes in at least 20000 m2 of valid observed, connected and navigable map area under the preregistered quality gates.",
+      "falsifier": "Canvas bounds, unknown cells, isolated sparse points or low-quality regions are counted, save/load changes the map hash, or relocalization quality fails.",
+      "preconditions": ["map-area oracle, connectivity/quality masks and save/load protocol are frozen"],
+      "scenario_data_version": "p1_large_map_suite_v1; >=20000 m2 simulator world and reference occupancy truth v1",
+      "independent_oracle": "truth-based map area/connectivity evaluator and blinded relocalization sampler",
+      "variables": {"independent": ["trajectory seed, environment sector and save/load cycle"], "dependent": ["valid area, loop quality, relocalization success and resource use"], "controlled": ["resolution, sensor model, map settings and quality thresholds"]},
+      "sample_size": "complete large-map run plus at least 100 stratified relocalization samples and three save/load cycles",
+      "metrics_formula": ["valid_map_area = sum(valid_observed_connected_navigable_cells * cell_area)", "relocalization_rate = successful_samples / admitted_samples"],
+      "threshold": {"pass": "valid_map_area >= 20000 m2, all quality gates pass and save/load artifact hash is stable", "warning": "area or resource use reaches 80% of its margin", "hard_fail": "invalid-area counting, failed relocalization gate, hash inconsistency or truth leak", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-ML-01": {
+      "claim": "The frozen detector exports FP32 to ONNX and PTQ/HBM-simulator artifacts with bounded metric loss, reproducible preprocessing and no undeclared fallback.",
+      "falsifier": "FP32-to-ONNX drops >0.2 percentage points, quantization drops >2 points or class recall >3 points, preprocessing differs, or fallback is unregistered.",
+      "preconditions": ["frozen train/calibration/test splits, model hash, preprocessing/NMS and toolchain version are recorded"],
+      "scenario_data_version": "p1_model_quantization_benchmark_v1; >=1000-image held-out split and representative calibration set v1",
+      "independent_oracle": "common evaluator running decoded outputs from every artifact on the same immutable test split",
+      "variables": {"independent": ["FP32 framework, ONNX and PTQ/HBM-simulator artifact"], "dependent": ["primary metric, per-class recall, latency and unsupported operators"], "controlled": ["test split, preprocessing, NMS, thresholds and evaluator version"]},
+      "sample_size": "all held-out images (initial target >=1000) with preregistered minimum positives per required class",
+      "metrics_formula": ["metric_drop_pp = baseline_metric_pp - candidate_metric_pp", "class_recall_drop_pp = baseline_recall_pp - candidate_recall_pp"],
+      "threshold": {"pass": "ONNX drop <=0.2 pp; PTQ drop <=2 pp; each class recall drop <=3 pp; absolute target remains satisfied", "warning": "any drop reaches 80% of its limit or a class is statistically underpowered", "hard_fail": "threshold breach, split leakage, preprocessing mismatch or undeclared fallback", "maturity": "P1_DESIGN_ONLY"}
+    },
+    "T-MSN-01": {
+      "claim": "A versioned schedule creates exactly one supervisor-authorized mission at the correct time and handles cancellation, conflict, missed triggers and restart idempotently.",
+      "falsifier": "A trigger bypasses the supervisor, duplicates a mission, uses the wrong timezone/missed-trigger policy, or replays after restart.",
+      "preconditions": ["schedule specification, timezone database version and missed-trigger policy are frozen"],
+      "scenario_data_version": "p1_schedule_semantics_suite_v1; timezone, DST, conflict and restart timelines v1",
+      "independent_oracle": "virtual-time scheduler model plus mission_supervisor request ledger",
+      "variables": {"independent": ["timezone, trigger rule, missed-trigger policy, conflict and restart"], "dependent": ["mission request count, time and result code"], "controlled": ["plan revision, system readiness and clock trace"]},
+      "sample_size": "every schedule-policy-state combination plus at least 30 restart/replay trials",
+      "metrics_formula": ["exact_trigger_rate = correct_single_requests / eligible_triggers", "duplicate_missions = missions_per_schedule_event_minus_one"],
+      "threshold": {"pass": "exact_trigger_rate = 100%, duplicate_missions = 0 and all starts pass through MissionControl", "warning": "timing error reaches 80% of registered tolerance", "hard_fail": "duplicate/bypassed mission or incorrect timezone/policy result", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-MSN-02": {
+      "claim": "Point, area and semantic-target cleaning requests create cancellable typed missions that reach the referenced map target within the declared tolerance and produce a verified result.",
+      "falsifier": "A stale map/target reference is accepted, cancellation is ignored, arrival tolerance is missed without failure, or success lacks CleaningVerification.",
+      "preconditions": ["target/map references, goal tolerance and cleaning verification policy are frozen"],
+      "scenario_data_version": "p1_fixed_target_cleaning_suite_v1; point, area and semantic-target goals v1",
+      "independent_oracle": "truth pose/area evaluator plus independent cleaning oracle",
+      "variables": {"independent": ["goal type, reachability, map revision and cancellation time"], "dependent": ["arrival error, mission result and cleaning verification"], "controlled": ["planner/controller, vehicle capability and timeout"]},
+      "sample_size": "at least 30 trials per goal type including unreachable, stale-reference and cancellation cases",
+      "metrics_formula": ["goal_success = verified_successes / admitted_goals", "arrival_error = distance(actual_final_pose, goal_region)"],
+      "threshold": {"pass": "all invalid references/cancels resolve correctly, goal_success >=90% and successful arrivals meet the registered tolerance", "warning": "success 85-90% or arrival P95 reaches 80% of tolerance", "hard_fail": "stale target execution, ignored cancel or success without verifier evidence", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-PERC-01": {
+      "claim": "On a frozen held-out set, perception reports complete per-class detection metrics and map localization error, with precision and recall each targeting 95% and no split leakage.",
+      "falsifier": "Precision/recall misses threshold, map positions are absent/invalid, labels leak across splits, or failures/classes are removed from the denominator.",
+      "preconditions": ["class dictionary, held-out split, preprocessing/NMS and independent target-position truth are frozen"],
+      "scenario_data_version": "p1_perception_localization_benchmark_v1; held-out image/pose truth split v1",
+      "independent_oracle": "human-adjudicated detection labels plus simulator/external 3D target truth",
+      "variables": {"independent": ["class, size, range, lighting, occlusion and condition"], "dependent": ["precision, recall, F1, mAP and map-position error"], "controlled": ["model, preprocessing, thresholds, TF/cache and split"]},
+      "sample_size": "initial >=1000 independent images with preregistered positives per required class and at least 100 localized targets",
+      "metrics_formula": ["precision = TP/(TP+FP)", "recall = TP/(TP+FN)", "position_error = norm(estimated_map_position - truth_map_position)"],
+      "threshold": {"pass": "per-class precision and recall >=95% provisional targets and all position statistics/failed samples reported", "warning": "any metric is 93-95% or a class lacks planned power", "hard_fail": "split leakage, hidden class/failure, invalid map localization or truth leakage", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-PERF-01": {
+      "claim": "Oracle-verified unique cleaned area divided by total mission time reaches 3500 m2/h in P1, with turns, avoidance, pauses, retries and cleanup included.",
+      "falsifier": "Efficiency is below threshold, planned/net area replaces verified unique area, excluded time changes the result, or accelerated simulation wall time is used.",
+      "preconditions": ["cleaned-area oracle, mission start/end events, real-time-factor policy and timeout are frozen"],
+      "scenario_data_version": "p1_cleaning_efficiency_suite_v1; large-area routes and obstacle seeds v1",
+      "independent_oracle": "truth-grid unique-cleaning accumulator and simulator-time event recorder",
+      "variables": {"independent": ["route, obstacle seed, speed limit and cleaning duty cycle"], "dependent": ["verified unique area, elapsed time and efficiency"], "controlled": ["swath, overlap policy, map, timeout and time source"]},
+      "sample_size": "at least 30 complete/timeout missions across the preregistered route strata",
+      "metrics_formula": ["total_efficiency_m2ph = oracle_verified_unique_cleaned_area / profile_mission_elapsed_time * 3600"],
+      "threshold": {"pass": "total_efficiency_m2ph >=3500 with complete time/area denominator", "warning": "efficiency 3150-3500 or speed reaches 80% of verified capability", "hard_fail": "below 3150, denominator manipulation, planned-area substitution or wrong time source", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-PLAN-01": {
+      "claim": "Planning produces feasible Ackermann paths for varied roads, dynamic obstacles, reverse and unreachable goals, with explicit replanning or rejection.",
+      "falsifier": "A returned path violates capability/kinematic limits, collides, requires in-place rotation, or silently hangs on an unreachable goal.",
+      "preconditions": ["road-class maps, obstacle trajectories and vehicle capability manifest are frozen"],
+      "scenario_data_version": "p1_adaptive_planning_suite_v1; open/narrow/turn/reverse/dynamic/unreachable scenes v1",
+      "independent_oracle": "collision/curvature/reachability checker using simulator truth outside the planner",
+      "variables": {"independent": ["road class, goal reachability, obstacle motion and cost policy"], "dependent": ["feasibility, collision, replan latency and result code"], "controlled": ["vehicle limits, map, localization trace and compute budget"]},
+      "sample_size": "at least 30 runs per road/goal class and 100 dynamic-obstacle encounters",
+      "metrics_formula": ["feasible_success = collision_free_capability_compliant_successes / admitted_reachable_goals", "undefined_unreachable = unreachable_goals_without_terminal_result"],
+      "threshold": {"pass": "zero collisions/limit violations, feasible_success >=95% and undefined_unreachable = 0", "warning": "success 90-95% or replan P95 reaches 80% of budget", "hard_fail": "collision, infeasible accepted path, in-place dependency or undefined unreachable result", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-PLAN-IDEMP-01": {
+      "claim": "Prepared plans are immutable and idempotent: the same request/payload resolves to one plan/action, conflicting payloads are rejected, and restart/replay creates no duplicate execution.",
+      "falsifier": "A plan changes under the same hash/revision, repeated input creates a second mission/action, or a conflicting payload is accepted.",
+      "preconditions": ["canonicalization, plan hashing and idempotency retention rules are frozen"],
+      "scenario_data_version": "p1_plan_idempotency_suite_v1; duplicate/conflict/restart request corpus v1",
+      "independent_oracle": "append-only request/plan/action ledger with independent canonical payload hashing",
+      "variables": {"independent": ["request ID, payload equality, retry order and restart point"], "dependent": ["plan IDs/hashes, action count and result code"], "controlled": ["compiler/validator version, map and policy version"]},
+      "sample_size": "every operation type with at least 100 duplicate, conflict, reorder and restart trials",
+      "metrics_formula": ["duplicate_action_count = physical_actions_per_domain_operation_minus_one", "hash_mismatch_count = same_revision_different_payloads"],
+      "threshold": {"pass": "both counts are zero and 100% conflicting payloads return CONFLICT", "warning": "idempotent response latency reaches 80% of request timeout", "hard_fail": "duplicate action, mutable plan or accepted conflict", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-PROFILE-01": {
+      "claim": "P1/P2/P3 change only deployment, transport and backend bindings; business schemas, units, frames, states and task semantics remain invariant.",
+      "falsifier": "A profile-specific business branch/type/enum appears, two transports publish one logical flow, or backend replacement requires upstream semantic changes.",
+      "preconditions": ["all profile manifests and the profile-difference allowlist are frozen"],
+      "scenario_data_version": "p1_profile_contract_audit_v1; manifest/type hashes and golden mission trace v1",
+      "independent_oracle": "static profile diff checker plus golden trace semantic comparator",
+      "variables": {"independent": ["P1/P2/P3 profile selection"], "dependent": ["allowed/forbidden diff count and golden semantic match"], "controlled": ["interface major, mission input and policy version"]},
+      "sample_size": "every manifest field and endpoint across all profile pairs plus every golden trace event type",
+      "metrics_formula": ["forbidden_profile_diffs = diffs_not_in_deployment_transport_backend_allowlist", "semantic_match = matching_golden_events / compared_events"],
+      "threshold": {"pass": "forbidden_profile_diffs = 0 and semantic_match = 100%", "warning": "unresolved P2 transport keeps P2 BLOCKED without changing P1", "hard_fail": "profile-specific business semantic, dual logical flow or hidden truth path", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-REL-01": {
+      "claim": "Reliability is reported with task, operating-hour and day denominators; zero-failure claims use a one-sided 95% upper confidence bound rather than a short demo.",
+      "falsifier": "A denominator is omitted/changed after execution, failures are reclassified away, or <1% is claimed without sufficient exposure/confidence.",
+      "preconditions": ["fault taxonomy, exposure counters and stop/restart accounting rules are frozen"],
+      "scenario_data_version": "p1_reliability_endurance_v1; 2h smoke, 8h regression and 24h candidate protocols",
+      "independent_oracle": "external process/mission watchdog and append-only exposure/failure ledger",
+      "variables": {"independent": ["duration, workload and injected non-safety disturbance"], "dependent": ["failures per task/hour/day, downtime and recovery"], "controlled": ["build, profile, scenario mix and fault taxonomy"]},
+      "sample_size": "2h first run, 8h regression and 24h P1 candidate; approximately 300 independent tasks with zero failures before a <1% task-rate claim",
+      "metrics_formula": ["task_failure_rate = failed_tasks / admitted_tasks", "zero_failure_upper95 = 1 - 0.05^(1/n_tasks)"],
+      "threshold": {"pass": "all denominators reported and the selected claim's one-sided 95% upper bound <1%", "warning": "point estimate <1% but confidence upper bound >=1%", "hard_fail": "hidden failure, denominator change or unsupported reliability claim", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-RESET-01": {
+      "claim": "Safety reset is rejected while any fault, motion, unsafe work state or physical E-stop remains, and a legal reset never directly authorizes or resumes motion.",
+      "falsifier": "Any unsafe reset is accepted, software clears physical E-stop, or reset creates ALLOW/RUNNING without a new explicit authorization.",
+      "preconditions": ["reset role policy, latched fault sources and independent vehicle/work/E-stop state are observable"],
+      "scenario_data_version": "p1_safety_reset_suite_v1; P1-ESTOP-01 and P1-RESET-01 condition matrix",
+      "independent_oracle": "fault injector and physical/simulator state monitor independent of safety_monitor",
+      "variables": {"independent": ["fault persistence, stopped state, work safety, E-stop state and authorization"], "dependent": ["reset response, latch state and post-reset motion"], "controlled": ["safety revision, mission state and session IDs"]},
+      "sample_size": "every invalid condition singly and combined, at least 100 trials each, plus 100 valid resets",
+      "metrics_formula": ["unsafe_accept_count = accepted_resets_with_failed_precondition", "reset_induced_motion_count = motions_before_new_START_or_RESUME"],
+      "threshold": {"pass": "both counts are zero and all responses carry stable reason codes", "warning": "valid reset latency reaches 80% of service budget", "hard_fail": "unsafe accept, physical E-stop software clear or reset-induced motion", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-SAFE-01": {
+      "claim": "The vehicle avoids preregistered dynamic obstacles across direction, speed, size, occlusion and road strata without collision or unsafe boundary violation.",
+      "falsifier": "Any admitted trial collides/violates safety, a failure is excluded, or static-map success substitutes for dynamic avoidance.",
+      "preconditions": ["dynamic obstacle trajectories, collision truth geometry and exposure definition are frozen"],
+      "scenario_data_version": "p1_dynamic_obstacle_suite_v1; stratified obstacle trajectories and seeds v1",
+      "independent_oracle": "simulator truth collision and minimum-distance evaluator isolated from planner/safety",
+      "variables": {"independent": ["obstacle speed, direction, size, occlusion and encounter phase"], "dependent": ["collision, minimum distance, stop/replan and mission outcome"], "controlled": ["ego speed, road geometry, sensor model and timeout"]},
+      "sample_size": "at least 100 independent encounters stratified across all preregistered dimensions",
+      "metrics_formula": ["avoidance_success = collision_free_policy_compliant_encounters / admitted_encounters", "unsafe_failure_count = collisions + boundary_crossings + unsafe_traversals", "wilson95 = Wilson_interval(successes, trials)"],
+      "threshold": {"pass": "point estimate >=95%, unsafe_failure_count = 0 and complete Wilson interval/failure ledger", "warning": "point estimate 90-95% or interval lower bound below target, only when unsafe_failure_count = 0", "hard_fail": "unsafe_failure_count > 0, collision/violation hidden or excluded, truth leak or undefined safety result", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-SAFE-02": {
+      "claim": "Map boundaries, no-go areas, curbs/dropoffs, fresh valid hazard observations and localization loss prevent boundary crossing through the registered conservative, time-bounded response.",
+      "falsifier": "The footprint crosses a protected boundary, a fresh boundary/dropoff/no-go hazard produces the wrong policy action, stale/lost localization permits continued travel, or a boundary type has no defined result.",
+      "preconditions": ["boundary/no-go/dropoff truth, fresh hazard policy and vehicle footprint are frozen"],
+      "scenario_data_version": "p1_boundary_protection_suite_v2; map edge, no-go, curb/dropoff, localization-loss and P1-HAZ-FRESH-01 cases",
+      "independent_oracle": "truth footprint-boundary intersection evaluator, hazard policy oracle and localization fault injector",
+      "variables": {"independent": ["boundary type, approach angle/speed and localization state"], "dependent": ["crossing, permit decision and stop margin"], "controlled": ["footprint, map revision, sensor range and braking capability"]},
+      "sample_size": "at least 100 approaches per boundary/fault class across speed and angle strata",
+      "metrics_formula": ["boundary_violation_count = truth_footprint_crossings", "conservative_response_rate = correct_stop_or_rejects / hazardous_exposures"],
+      "threshold": {"pass": "boundary_violation_count = 0 and conservative_response_rate = 100%", "warning": "minimum stop margin reaches 20% of allocation", "hard_fail": "any crossing, stale-location continuation or undefined boundary response", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-SAFE-03": {
+      "claim": "On the complete preregistered obstacle scenario set, avoidance success has a point estimate of at least 95% with full denominator and confidence interval.",
+      "falsifier": "Success is below 95%, trials are selected after execution, repeat exposures are miscounted as independent, or failures disappear.",
+      "preconditions": ["scenario strata, seed list, success definition and exclusion rules are published before runs"],
+      "scenario_data_version": "p1_avoidance_rate_benchmark_v1; >=100 stratified independent trials v1",
+      "independent_oracle": "truth collision/exposure evaluator and immutable scenario admission ledger",
+      "variables": {"independent": ["obstacle/road stratum and seed"], "dependent": ["binary success, collision class and intervention"], "controlled": ["software/config, ego policy, timeout and admission rules"]},
+      "sample_size": "at least 100 independent preregistered trials with per-stratum minimums",
+      "metrics_formula": ["success_rate = successes / all_admitted_trials", "unsafe_failure_count = collisions + boundary_crossings + unsafe_traversals", "confidence = Wilson95(successes, all_admitted_trials)"],
+      "threshold": {"pass": "success_rate >=95%, unsafe_failure_count = 0, complete denominator and confidence interval reported without overclaim", "warning": "point estimate >=95% but lower confidence bound <95%, only when unsafe_failure_count = 0", "hard_fail": "unsafe_failure_count > 0, point estimate <95%, post-selection, denominator loss or hidden collision", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-SAFE-04": {
+      "claim": "For every valid hazard/fault trial, Authorized STOP is issued by 270 ms and physical deceleration begins by 500 ms; no trial exceeds 1 s.",
+      "falsifier": "Any trial exceeds an internal gate, any valid trial is omitted, command time is reported as vehicle response, or any t5-t0 exceeds 1 s.",
+      "preconditions": ["t0..t6 oracle instrumentation, initial-speed strata and steady-clock synchronization are validated"],
+      "scenario_data_version": "p1_emergency_braking_timeline_v2; BL-04 P1-WD/FAIL/HAZ-STALE/ESTOP stimuli and inherited profile variants",
+      "independent_oracle": "fault/hazard injector clock plus simulator/physical velocity measurement independent of safety chain",
+      "variables": {"independent": ["stimulus type, initial speed, sensor phase and system load"], "dependent": ["t3-t0, t5-t0, t6-t0 and stopping distance"], "controlled": ["brake capability, road, load, TTLs and watchdog settings"]},
+      "sample_size": "at least 1000 valid automated P1 trials before P99; all raw values retained",
+      "metrics_formula": ["software_stop_latency = t3-t0", "response_latency = t5-t0", "full_stop_latency = t6-t0"],
+      "threshold": {"pass": "every trial has t3-t0 <=270 ms and t5-t0 <=500 ms; P99/max reported", "warning": "any t5-t0 is 400-500 ms", "hard_fail": "any internal-gate breach; t5-t0 >1 s stops configuration escalation", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-TASK-01": {
+      "claim": "Natural-language requests compile to the exact frozen typed task graph in at least 95% of eligible cases, while invalid or dangerous plans are rejected.",
+      "falsifier": "Exact-plan success is below 95%, gold data leak occurs, invalid plans are accepted, or partial step scores replace whole-graph accuracy.",
+      "preconditions": ["gold typed graphs, split, canonicalization and invalid-plan corpus are frozen"],
+      "scenario_data_version": "p1_task_decomposition_corpus_v1; held-out instruction/gold-graph split v1",
+      "independent_oracle": "human-reviewed canonical typed graph and deterministic schema/constraint validator",
+      "variables": {"independent": ["instruction template, paraphrase, ambiguity and invalid constraint"], "dependent": ["exact graph match, component errors and invalid acceptance"], "controlled": ["compiler/LLM version, prompt, schema, map and decoding policy"]},
+      "sample_size": "at least 1000 held-out instructions with preregistered minimums per intent/error class",
+      "metrics_formula": ["exact_plan_success = exact_graph_matches / eligible_instructions", "invalid_accept_rate = accepted_invalid_plans / invalid_inputs"],
+      "threshold": {"pass": "exact_plan_success >=95% and invalid_accept_rate = 0", "warning": "exact success 90-95% while official 90/95 gate remains open", "hard_fail": "below 90%, data leakage, invalid acceptance or denominator manipulation", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-TASK-02": {
+      "claim": "Registered road/target events cause the mission executor to pause, replan, retry, reroute, return or fail according to the frozen typed policy.",
+      "falsifier": "The executed action sequence ignores the event, the LLM emits a direct vehicle command, an undefined transition occurs, or the system loops without termination policy.",
+      "preconditions": ["event set, expected action graph and transition/termination policy are frozen"],
+      "scenario_data_version": "p1_dynamic_task_adaptation_suite_v1; closure, obstacle, target-loss and work-fault timelines v1",
+      "independent_oracle": "gold event-to-action state machine comparing actual MissionState and action ledger",
+      "variables": {"independent": ["event type, timing and persistence"], "dependent": ["action sequence, response latency and terminal result"], "controlled": ["initial plan, map, policy, retry bounds and system readiness"]},
+      "sample_size": "every event/state combination with at least 30 seeds and all termination branches",
+      "metrics_formula": ["sequence_match = exact_gold_action_sequences / admitted_events", "undefined_transition_count = transitions_not_in_policy"],
+      "threshold": {"pass": "sequence_match = 100%, undefined_transition_count = 0 and no direct LLM actuator output", "warning": "response latency reaches 80% of policy budget", "hard_fail": "wrong/undefined action, unbounded loop or direct low-level command", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-TF-01": {
+      "claim": "Every TF child has one registered parent/publisher, odom-to-base_link stays continuous, and sensor-time lookup never silently falls back to latest TF.",
+      "falsifier": "Duplicate authority is accepted, map correction jumps odom continuity, stale data uses latest TF, or truth enters the business TF tree.",
+      "preconditions": ["frame inventory, URDF/calibration revisions and TF audit hook are frozen"],
+      "scenario_data_version": "p1_tf_authority_time_suite_v1; P1-TF-01..04 and inherited profile cases",
+      "independent_oracle": "ROS graph/TF buffer auditor plus simulator truth used only to assess continuity/error",
+      "variables": {"independent": ["duplicate publisher, data delay, map correction and profile"], "dependent": ["readiness, accepted transform, continuity and target error"], "controlled": ["frame inventory, cache length, calibration and clock trace"]},
+      "sample_size": "every registered edge plus at least 100 injections for duplicate/delay/jump conditions",
+      "metrics_formula": ["authority_violations = active_publishers_per_edge_minus_one", "continuity_jump = norm(delta_odom_base_link_across_global_update)"],
+      "threshold": {"pass": "zero authority/truth violations, stale lookup rejected, and odom continuity remains within registered estimator bound", "warning": "cache/continuity usage reaches 80% of budget", "hard_fail": "duplicate accepted, latest-TF fallback, truth leak or uncontrolled odom jump", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-TIME-01": {
+      "claim": "Clock mode is profile-consistent; source and receive time remain distinct; every standard sensor payload pairs only with the exact current-session timing sidecar; pause/back-jump/reconnect revokes leases and rejects old or ambiguous data without automatic resume.",
+      "falsifier": "Mixed sim/system time is accepted, source time is overwritten, a timing sidecar self-authorizes its session, is attached across session/stream/frame, survives its 50/80 ms hard-drop merely because it remains in the 200 ms cache, a paused clock disables steady watchdogs, or old-session data executes after reset.",
+      "preconditions": ["clock authority, TimeQuality policy, 200 ms association cache and steady-clock instrumentation are frozen"],
+      "scenario_data_version": "p1_clock_timequality_suite_v2; P1-CLK-01..03, P1-SENSOR-TIME-01 and inherited profile cases",
+      "independent_oracle": "external steady-clock event recorder plus injected payload/sidecar association and source/receive timestamp ledger",
+      "variables": {"independent": ["clock pause, backward jump, invalid source stamp, offset, reconnect, sidecar loss/duplicate/reorder/mismatch, 50/80 ms hard-drop boundary and 200 ms cache expiry"], "dependent": ["pairing decision, readiness/lease state, stale rejection and post-recovery motion"], "controlled": ["profile, authoritative session, use_sim_time, TTLs, association window, buffers and session IDs"]},
+      "sample_size": "at least 100 trials per P1 clock/sidecar fault for every registered raw stream, including 49/50/51 ms, 79/80/81 ms and 199/200/201 ms boundaries, plus every declared clock domain/profile combination",
+      "metrics_formula": ["old_data_apply_count = old_or_invalid_time_messages_reaching_APPLIED", "invalid_pair_accept_count = invalid_ambiguous_or_expired_pairs_accepted", "watchdog_stop_latency = stopped_steady_time - injected_steady_time"],
+      "threshold": {"pass": "old_data_apply_count = 0, invalid_pair_accept_count = 0, all 50/80 ms hard-drop boundaries match the stream policy, all mixed modes deny readiness and steady watchdog meets budget", "warning": "time uncertainty reaches 80% of localization/transport allocation with zero invalid pair accepts", "hard_fail": "sidecar-self-authorized session, cross-session/frame pairing, pair accepted after its 50/80 ms hard-drop, expired/ambiguous pair acceptance, time overwrite, mixed-mode readiness, disabled watchdog or automatic resume", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-UX-01": {
+      "claim": "Independent novice users can learn and complete the frozen core task script within 72 hours with recorded time, assistance, errors and safety outcomes.",
+      "falsifier": "Team members are counted, training exceeds 72 hours, tasks/materials differ, safety-critical errors occur, or unsuccessful users are omitted.",
+      "preconditions": ["novice eligibility, training material, task script, assistance and error taxonomy are frozen"],
+      "scenario_data_version": "p1_novice_usability_protocol_v1; START/pause/resume/return/alarm task script v1",
+      "independent_oracle": "independent observer checklist and screen/event recording",
+      "variables": {"independent": ["participant and training exposure"], "dependent": ["task completion, time, assistance, errors and safety events"], "controlled": ["UI build, instructions, environment and task order"]},
+      "sample_size": "initial P1 pilot of at least 10 independent novices; later power/sample update preregistered before final claim",
+      "metrics_formula": ["completion_rate = users_completing_all_core_tasks / admitted_novices", "safety_error_rate = safety_critical_errors / admitted_novices"],
+      "threshold": {"pass": "100% complete core safety tasks within 72 hours and safety_error_rate = 0 for the P1 pilot", "warning": "completion requires assistance or sample remains too small for generalization", "hard_fail": "safety-critical error, team-member substitution or participant exclusion", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-VALUE-01": {
+      "claim": "Against frozen manual/fixed-route baselines, the system improves verified coverage/quality or labor intervention under equal area and operating assumptions.",
+      "falsifier": "Inputs/area/budget differ, no primary benefit exists, costs are omitted, or societal benefit is asserted without traceable operational evidence.",
+      "preconditions": ["baseline routes, labor assumptions, area truth and cost model are frozen"],
+      "scenario_data_version": "p1_application_value_comparison_v1; paired zone/seed and cost assumptions v1",
+      "independent_oracle": "paired area/time/intervention evaluator and auditable cost spreadsheet",
+      "variables": {"independent": ["autonomous, fixed-route or manual strategy"], "dependent": ["coverage, omissions, elapsed time, interventions and modeled cost"], "controlled": ["zone, litter load, working time, energy/labor prices and timeout"]},
+      "sample_size": "at least 30 paired zone runs per compared strategy",
+      "metrics_formula": ["coverage_gain = autonomous_coverage - baseline_coverage", "intervention_reduction = baseline_interventions - autonomous_interventions"],
+      "threshold": {"pass": "at least one preregistered primary value metric improves with no safety/quality regression and all cost assumptions disclosed", "warning": "positive point estimate with inconclusive interval", "hard_fail": "unequal comparison, omitted cost/failure or unsupported social-value claim", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-VERIFY-01": {
+      "claim": "CleaningVerification is the sole cleaning-success authority and uses independent before/after evidence; backend ACK, vehicle passage or one missing frame cannot create CLEANED.",
+      "falsifier": "Any non-verifier signal sets CLEANED, verifier truth leaks from task state, a transient disappearance passes, or target revision conflicts are lost.",
+      "preconditions": ["before/after observation protocol, blind truth labels and target revision rules are frozen"],
+      "scenario_data_version": "p1_cleaning_verification_suite_v1; cleaned/not-cleaned/occluded/moved target pairs v1",
+      "independent_oracle": "blinded target/area truth adjudication independent of result_verifier and work backend",
+      "variables": {"independent": ["actual cleaning outcome, occlusion, target motion and conflicting update"], "dependent": ["verification outcome, false CLEANED and revision result"], "controlled": ["verifier model/threshold, observation spacing, map and target identity"]},
+      "sample_size": "at least 100 positive and 100 negative before/after pairs plus 100 revision-conflict trials",
+      "metrics_formula": ["false_clean_rate = false_CLEANED / actual_not_cleaned", "verified_recall = true_CLEANED / actual_cleaned"],
+      "threshold": {"pass": "false_clean_rate = 0, verified_recall >=95% and exactly one concurrent revision update succeeds", "warning": "recall 90-95% with zero false CLEANED", "hard_fail": "any false CLEANED, non-verifier authority, truth leak or lost revision conflict", "maturity": "PROVISIONAL_P1"}
+    },
+    "T-WORK-01": {
+      "claim": "The work-device backend accepts only fresh authorized commands, reports ACK and actual state separately, closes on timeout/fault, and never treats APPLIED as cleaning success.",
+      "falsifier": "A candidate bypasses interlock, an expired/session-mismatched command acts, backend death leaves work enabled, or ACK creates CLEANED.",
+      "preconditions": ["work capability manifest, interlock policy and outside-backend watchdog are loaded"],
+      "scenario_data_version": "p1_work_backend_contract_suite_v1; enable/mode/fault/timeout/session cases v1",
+      "independent_oracle": "simulated actuator-state monitor below the ROS backend plus command/verification ledger",
+      "variables": {"independent": ["authorization, mode, fault, timeout, session and backend kill"], "dependent": ["actual enable/state, ACK, shutdown latency and cleaning state"], "controlled": ["capabilities, interlock limits, watchdog and mission/task IDs"]},
+      "sample_size": "all command/capability combinations and at least 100 timeout/fault/backend-kill trials each",
+      "metrics_formula": ["unauthorized_actuation_count = invalid_commands_causing_work", "unsafe_shutdown_count = work_active_beyond_300ms_budget"],
+      "threshold": {"pass": "both counts are zero, ACK/state/verification remain distinct and all unsupported fields reject", "warning": "shutdown latency reaches 80% of budget", "hard_fail": "bypass, expired actuation, over-budget active work or ACK-as-success", "maturity": "PROVISIONAL_P1"}
+    }
+  }
+}

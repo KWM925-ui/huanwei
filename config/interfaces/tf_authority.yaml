@@ -1,0 +1,240 @@
+schema_version: "1.0.0"
+manifest_id: dg202604_tf_authority
+source_baseline:
+  document: DG-202604-BL-03
+  version: v1.1-baseline
+  sections: ["5.1", "5.3", "10", "12", "13"]
+
+frame_conventions:
+  coordinate_standard: REP_103_RIGHT_HANDED
+  base_link:
+    physical_origin: ackermann_rear_axle_midpoint
+    x_axis: forward
+    y_axis: left
+    z_axis: up
+    immutable_across_profiles: true
+  camera_optical_frame:
+    follows_ros_optical_frame_convention: true
+  business_global_frame: map
+  local_continuous_frame: odom
+
+profile_clock_authority:
+  P1:
+    ros_business_time: SIM_TIME
+    use_sim_time_required_for_business_nodes: true
+    clock_required: true
+    logical_authority: gazebo_sim_clock_pc
+    domains:
+      - id: pc_sim_domain
+        physical_publishers_allowed: 1
+        publisher: gazebo_sim_clock_pc
+        transport: ROS2_DDS_LOCAL
+    safety_watchdog_clock: LOCAL_STEADY_CLOCK
+    clock_stall_effect: revoke_all_motion_leases_and_control_session
+
+  P2:
+    ros_business_time: SIM_TIME
+    use_sim_time_required_for_business_nodes: true
+    clock_required: true
+    logical_authority: gazebo_sim_clock_pc
+    distribution_modes:
+      allowed: [SHARED_DDS_DIRECT, ISOLATED_DOMAIN_ADAPTER]
+      exactly_one_per_target_domain: true
+      selected: null
+      unresolved_means_ready: false
+    domains:
+      - id: pc_sim_domain
+        physical_publishers_allowed: 1
+        publisher: gazebo_sim_clock_pc
+      - id: j6_algorithm_domain
+        physical_publishers_allowed: 1
+        publisher_when_shared_dds: gazebo_sim_clock_pc
+        publisher_when_isolated: clock_transport_adapter_j6
+    safety_watchdog_clock: LOCAL_STEADY_CLOCK_PER_HOST
+    cross_host_steady_values_comparable: false
+    time_quality_thresholds_ms:
+      synced_max_uncertainty: 5
+      degraded_max_uncertainty: 20
+      above_degraded_or_unbounded_effect: MOTION_READINESS_FALSE
+    receive_time_ttl_may_substitute_for_source_age_bound: false
+    clock_stall_effect: revoke_all_motion_leases_and_control_session
+
+  P3:
+    ros_business_time: SYSTEM_TIME
+    use_sim_time_required_for_business_nodes: false
+    clock_required: false
+    clock_publishers_allowed: 0
+    safety_watchdog_clock: LOCAL_STEADY_CLOCK_ON_J6_AND_HARDWARE_WATCHDOG_TIME
+    device_sync_strategy: unresolved_until_hardware_selection
+    source_stamp_and_receive_stamp_must_remain_distinct: true
+
+dynamic_edges:
+  - id: map_to_odom
+    parent: map
+    child: odom
+    topic: tf
+    semantics: global_localization_correction_may_jump
+    continuous_required: false
+    publishers:
+      P1: {node: localization_boundary_pc, deployment: PC, cardinality: exactly_one}
+      P2: {node: localization_boundary_j6, deployment: J6, cardinality: exactly_one}
+      P3: {node: localization_boundary_j6, deployment: J6, cardinality: exactly_one}
+    forbidden_publishers: [gazebo_ground_truth, vehicle_backend, map_evaluator]
+
+  - id: odom_to_base_link
+    parent: odom
+    child: base_link
+    topic: tf
+    semantics: local_continuous_state_estimate
+    continuous_required: true
+    global_relocalization_jump_forbidden: true
+    publishers:
+      P1: {node: state_estimator_pc, deployment: PC, cardinality: exactly_one}
+      P2: {node: state_estimator_j6, deployment: J6, cardinality: exactly_one}
+      P3: {node: state_estimator_j6, deployment: J6, cardinality: exactly_one}
+    forbidden_publishers: [gazebo_vehicle_plugin, sim_vehicle_backend, real_vehicle_backend]
+
+static_edges:
+  model_source:
+    kind: versioned_urdf_and_calibration
+    model_revision_required: true
+    calibration_revision_required: true
+    one_registered_publisher_boundary_per_profile: true
+  edges:
+    - id: base_link_to_camera_link
+      parent: base_link
+      child: camera_link
+    - id: camera_link_to_camera_optical_frame
+      parent: camera_link
+      child: camera_optical_frame
+    - id: base_link_to_lidar_link
+      parent: base_link
+      child: lidar_link
+    - id: base_link_to_imu_link
+      parent: base_link
+      child: imu_link
+    - id: base_link_to_work_device_base
+      parent: base_link
+      child: work_device_base
+      status: provisional_until_work_device_model
+  publishers:
+    P1: {node: robot_state_publisher_pc, deployment: PC, cardinality: exactly_one_per_edge}
+    P2: {node: robot_state_publisher_j6, deployment: J6, cardinality: exactly_one_per_edge}
+    P3: {node: robot_state_publisher_j6, deployment: J6, cardinality: exactly_one_per_edge}
+
+joint_edges:
+  source_topic: joint_states
+  publisher: robot_state_publisher
+  edge_inventory_source: versioned_urdf
+  exact_edges_deferred_until_model_freeze: true
+  rules:
+    - device_driver_must_not_republish_robot_state_publisher_edges
+    - one_authoritative_joint_state_source_per_joint
+    - calibration_and_model_revision_required
+  profiles:
+    P1:
+      joint_state_origin: gazebo_pc
+      tf_publisher: robot_state_publisher_pc
+    P2:
+      joint_state_origin: gazebo_pc_or_j6_device_model
+      joint_state_transport_to_authority: p2_pc_to_j6_hil
+      joint_state_transport_condition: simulated_joint_state_origin
+      tf_publisher: robot_state_publisher_j6
+      pc_tf_republication_forbidden: true
+    P3:
+      joint_state_origin: real_device_drivers_j6
+      tf_publisher: robot_state_publisher_j6
+
+optional_frames:
+  base_footprint:
+    enabled: false
+    change_control_required: true
+    rule: must_replace_registered_edge_chain_not_create_parallel_parent
+
+truth_isolation:
+  P1:
+    ground_truth_consumers: [evaluator]
+    may_publish_into_business_tf_tree: false
+  P2:
+    ground_truth_location: PC
+    ground_truth_consumers: [evaluator_pc]
+    may_cross_to_j6_business_domain: false
+    may_publish_into_business_tf_tree: false
+    permitted_pc_to_j6_raw_observation_endpoints:
+      - sensors/camera/image_raw
+      - sensors/camera/camera_info
+      - sensors/lidar/points
+      - sensors/imu/data
+      - sensors/wheel/odometry
+      - sensors/sample_timing
+    required_transport_bindings:
+      - p2_pc_to_j6_camera_image
+      - p2_pc_to_j6_camera_info
+      - p2_pc_to_j6_pointcloud
+      - p2_pc_to_j6_imu
+      - p2_pc_to_j6_odometry
+      - p2_pc_to_j6_sensor_sample_timing
+    permitted_payload_class: RAW_SENSOR_OBSERVATION_CALIBRATION_OR_TIMING_ONLY
+    gazebo_world_pose_as_wheel_odometry_forbidden: true
+    derived_detections_localization_paths_or_commands_from_pc_forbidden: true
+    sensor_sample_timing_must_not_contain_truth: true
+    business_sensor_frames_must_resolve_only_through_registered_tf_edges: true
+  P3:
+    external_truth_consumers: [evaluator]
+    may_publish_into_business_tf_tree: false
+
+time_alignment_rules:
+  standard_sensor_timing_correlation:
+    mode: CORRELATION_REGISTERED_STREAM_HEADER
+    registered_stream_id_source: topic_manifest_endpoint_id
+    payload_key_fields: [active_transport_session_id, registered_stream_id, header_stamp, header_frame_id]
+    sidecar_key_fields: [context_channel_session_id, stream_id, source_stamp, source_frame_id]
+    active_session_exact_match_required: true
+    exact_field_equality_required: true
+    unique_within_association_cache_window: true
+    association_cache_window_ms: 200
+    association_cache_window_starts_on_first_arrival: true
+    cache_window_must_cover_all_payload_sidecar_lifespans_and_hard_drop_ages: true
+    active_session_authority: session_manager
+    sidecar_may_self_authorize_session: false
+    payload_and_sidecar_age_checked_on_arrival_pair_formation_and_consumption: true
+    cache_presence_never_extends_hard_drop_age: true
+    duplicate_missing_zero_stamp_empty_frame_or_ambiguous_effect: REJECT_TIMING_AND_SAFETY_CRITICAL_SAMPLE
+    sample_sequence_is_sidecar_continuity_audit_only: true
+    device_sample_id_cannot_be_sole_standard_payload_key: true
+  target_localization_tf_lookup_time: sensor_source_stamp
+  latest_tf_fallback_forbidden: true
+  missing_or_out_of_cache_result: STALE_OR_UNLOCALIZED
+  mcu_zero_source_stamp:
+    source_stamp_valid: false
+    record_soc_receive_stamp: true
+    receive_stamp_must_not_replace_source_stamp: true
+  clock_backward_jump_or_reset:
+    clear_tf_and_perception_buffers: true
+    change_run_id: true
+    revoke_motion_leases: true
+    automatic_motion_resume: false
+
+validation_invariants:
+  - id: unique_parent_per_child
+    severity: fatal
+  - id: unique_active_publisher_per_edge_per_profile
+    severity: fatal
+  - id: p1_p2_use_sim_time_uniform
+    severity: fatal
+  - id: p3_no_clock_and_use_sim_time_false
+    severity: fatal
+  - id: p2_truth_not_connected_to_business_tree
+    severity: invalid_hil_evidence
+  - id: p2_raw_observation_endpoint_and_transport_allowlists_match_topic_manifest
+    severity: invalid_hil_evidence
+  - id: p2_standard_sensor_sample_has_exactly_one_correlated_timing_record
+    severity: motion_inhibit_for_safety_critical_stream
+  - id: p2_standard_sensor_timing_key_is_receiver_reconstructable_and_unique
+    severity: motion_inhibit_for_safety_critical_stream
+  - id: p2_pc_derived_algorithm_output_not_routed_to_j6
+    severity: invalid_hil_evidence
+  - id: odom_to_base_link_continuity
+    severity: motion_inhibit
+  - id: source_time_tf_lookup_only
+    severity: reject_observation

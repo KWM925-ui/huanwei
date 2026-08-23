@@ -1,0 +1,131 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-TASK-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-TASK-001",
+                            "R-TASK-002"
+                        ],
+    "claim":  "Natural-language requests compile to the exact frozen typed task graph in at least 95% of eligible cases, while invalid or dangerous plans are rejected.",
+    "falsifier":  "Exact-plan success is below 95%, gold data leak occurs, invalid plans are accepted, or partial step scores replace whole-graph accuracy.",
+    "profile":  [
+                    "P1",
+                    "P2",
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P2":  "P2_J6_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-TASK-01"
+                                       ],
+                                "P2":  [
+                                           "P2-TASK-01"
+                                       ],
+                                "P3":  [
+                                           "P3-TASK-01"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "gold typed graphs, split, canonicalization and invalid-plan corpus are frozen"
+                      ],
+    "scenario_data_version":  "p1_task_decomposition_corpus_v1; held-out instruction/gold-graph split v1",
+    "independent_oracle":  "human-reviewed canonical typed graph and deterministic schema/constraint validator",
+    "variables":  {
+                      "independent":  [
+                                          "instruction template, paraphrase, ambiguity and invalid constraint"
+                                      ],
+                      "dependent":  [
+                                        "exact graph match, component errors and invalid acceptance"
+                                    ],
+                      "controlled":  [
+                                         "compiler/LLM version, prompt, schema, map and decoding policy"
+                                     ]
+                  },
+    "sample_size":  "at least 1000 held-out instructions with preregistered minimums per intent/error class",
+    "metrics_formula":  [
+                            "exact_plan_success = exact_graph_matches / eligible_instructions",
+                            "invalid_accept_rate = accepted_invalid_plans / invalid_inputs"
+                        ],
+    "threshold":  {
+                      "pass":  "exact_plan_success \u003e=95% and invalid_accept_rate = 0",
+                      "warning":  "exact success 90-95% while official 90/95 gate remains open",
+                      "hard_fail":  "below 90%, data leakage, invalid acceptance or denominator manipulation",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+                           {
+                               "gate_id":  "Q7_TASK_ACCURACY_90_OR_95",
+                               "profiles":  [
+                                                "SUB"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "Q8_OFFICIAL_DATASET_AND_METRICS",
+                               "profiles":  [
+                                                "SUB"
+                                            ]
+                           }
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

@@ -1,0 +1,7 @@
+{
+  "schema_version": "1.0.0",
+  "oracle_id": "P1-00-BINDING-ORACLE",
+  "oracle_version": "1.0.0",
+  "implementation_path": "scripts/p1_00_oracle.py",
+  "entrypoint": "evaluate"
+}

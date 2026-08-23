@@ -1,0 +1,6 @@
+dg202604_interfaces/CommandMetadata metadata
+dg202604_interfaces/FreshnessMetadata freshness
+unique_identifier_msgs/UUID target_backend_session_id
+unique_identifier_msgs/UUID execution_authorization_id
+dg202604_interfaces/CleaningCommand command
+dg202604_interfaces/ResultStatus controller_status

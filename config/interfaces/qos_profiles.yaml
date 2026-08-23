@@ -1,0 +1,539 @@
+schema_version: "1.0.0"
+manifest_id: dg202604_qos_profiles
+source_baseline:
+  document: DG-202604-BL-03
+  version: v1.1-baseline
+  sections: ["7.4", "9", "11", "13"]
+parameter_source:
+  document: DG-202604-BL-04
+  version: v1.1-baseline
+  sections: ["6", "7.1"]
+  maturity: PROVISIONAL_P1
+
+duration_unit: ms
+
+execution_budgets:
+  vehicle_backend_to_executor:
+    nominal_rate_hz: 50
+    deadline_ms: 40
+    max_backend_to_executor_age_ms: 60
+    external_watchdog_timeout_ms: 150
+  work_backend_to_executor:
+    nominal_rate_hz: 10
+    external_watchdog_timeout_ms: 300
+  minimum_execution_margin_ms:
+    vehicle: 20
+    work: 50
+  derived_non_stop_or_enable_command_rule:
+    required_remaining_valid_for_greater_than_next_hop_age_plus_margin: true
+    insufficient_margin_effect: EMIT_NEW_SAFE_STOP_OR_OFF_OR_ALLOW_AUTHORIZATION_TO_EXPIRE
+
+profiles:
+  service_default:
+    kind: service
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 10
+    application_rules:
+      idempotency_required: true
+
+  action_default:
+    kind: action
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 10
+    application_rules:
+      idempotency_required: true
+      cancel_is_request_only: true
+
+  state_snapshot:
+    kind: topic
+    reliability: reliable
+    durability: transient_local
+    history: keep_last
+    depth: 1
+    deadline_ms: null
+    lifespan_ms: null
+    application_rules:
+      may_authorize_motion: false
+      freshness_must_be_checked_by_safety_consumer: true
+
+  state_stream:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 5
+    deadline_ms: null
+    lifespan_ms: null
+    application_rules:
+      may_authorize_motion: false
+
+  event_stream:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 20
+    deadline_ms: null
+    lifespan_ms: null
+    application_rules:
+      may_authorize_motion: false
+
+  sensor_data:
+    kind: topic
+    reliability: best_effort
+    durability: volatile
+    history: keep_last
+    depth: 5
+    deadline_ms: null
+    lifespan_ms: null
+    standard_profile: rmw_qos_profile_sensor_data
+    application_rules:
+      source_stamp_required: true
+      time_quality_required_across_clock_domains: true
+
+  raw_camera_image_stream:
+    kind: topic
+    reliability: best_effort
+    durability: volatile
+    history: keep_last
+    depth: 5
+    nominal_rate_hz: 15
+    deadline_ms: 100
+    lifespan_ms: 80
+    transport_p95_budget_ms: 40
+    hard_drop_max_transport_age_ms: 80
+    application_rules: &p2_raw_sensor_rules
+      source_stamp_required: true
+      correlated_sensor_sample_timing_required: true
+      correlation_mode: CORRELATION_REGISTERED_STREAM_HEADER
+      correlation_key_fields: [active_transport_session_id, registered_stream_id, payload_header_stamp, payload_header_frame_id]
+      active_transport_session_must_equal_sidecar_context_channel_session_id: true
+      sidecar_fields_must_equal_payload_key: true
+      association_cache_window_ms: 200
+      association_cache_window_starts_on_first_arrival: true
+      payload_and_sidecar_age_checked_on_arrival_pair_formation_and_consumption: true
+      cache_presence_never_extends_hard_drop_age: true
+      key_unique_within_association_cache_window: true
+      duplicate_missing_invalid_or_ambiguous_key_effect: REJECT_TIMING_AND_SAFETY_CRITICAL_SAMPLE
+      sample_sequence_is_sidecar_continuity_audit_only: true
+      device_sample_id_cannot_be_sole_standard_payload_key: true
+      receive_stamp_must_not_replace_source_stamp: true
+      truth_payload_forbidden: true
+      stale_or_unpaired_sample_must_be_rejected: true
+
+  raw_camera_info_stream:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 5
+    nominal_rate_hz: 15
+    deadline_ms: 100
+    lifespan_ms: 80
+    transport_p95_budget_ms: 40
+    hard_drop_max_transport_age_ms: 80
+    application_rules: *p2_raw_sensor_rules
+
+  raw_pointcloud_stream:
+    kind: topic
+    reliability: best_effort
+    durability: volatile
+    history: keep_last
+    depth: 3
+    nominal_rate_hz: 10
+    deadline_ms: 150
+    lifespan_ms: 80
+    transport_p95_budget_ms: 40
+    hard_drop_max_transport_age_ms: 80
+    application_rules: *p2_raw_sensor_rules
+
+  raw_imu_stream:
+    kind: topic
+    reliability: best_effort
+    durability: volatile
+    history: keep_last
+    depth: 10
+    nominal_rate_hz: 100
+    deadline_ms: 20
+    lifespan_ms: 50
+    transport_p95_budget_ms: 30
+    hard_drop_max_transport_age_ms: 50
+    application_rules: *p2_raw_sensor_rules
+
+  raw_odometry_stream:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 5
+    nominal_rate_hz: 50
+    deadline_ms: 60
+    lifespan_ms: 50
+    application_freshness_cap_ms: 100
+    transport_p95_budget_ms: 30
+    hard_drop_max_transport_age_ms: 50
+    application_rules:
+      <<: *p2_raw_sensor_rules
+      stale_data_forbidden_for_control_or_permission: true
+
+  sensor_sample_timing_stream:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 20
+    deadline_ms: null
+    lifespan_ms: 80
+    per_stream_hard_drop_max_transport_age_ms:
+      camera_image_raw: 80
+      camera_info: 80
+      lidar_pointcloud_raw: 80
+      imu_raw: 50
+      wheel_odometry_raw: 50
+    application_rules:
+      sample_key_must_match_payload_exactly: true
+      correlation_mode: CORRELATION_REGISTERED_STREAM_HEADER
+      correlation_key_fields: [context_channel_session_id, stream_id, source_stamp, source_frame_id]
+      context_channel_session_id_must_equal_active_transport_session_id: true
+      stream_id_must_equal_manifest_registered_stream_id: true
+      source_stamp_must_equal_payload_header_stamp: true
+      source_frame_id_must_equal_payload_header_frame_id: true
+      key_unique_within_association_cache_window: true
+      association_cache_window_ms: 200
+      association_cache_window_starts_on_first_arrival: true
+      cache_window_must_cover_all_payload_sidecar_lifespans_and_hard_drop_ages: true
+      payload_and_sidecar_age_checked_on_arrival_pair_formation_and_consumption: true
+      cache_presence_never_extends_hard_drop_age: true
+      duplicate_missing_invalid_or_ambiguous_key_effect: REJECT_TIMING_AND_SAFETY_CRITICAL_SAMPLE
+      sample_sequence_is_sidecar_continuity_audit_only: true
+      device_sample_id_cannot_be_sole_standard_payload_key: true
+      unmatched_timing_must_not_be_applied_to_another_sample: true
+      source_stamp_and_receive_stamp_remain_distinct: true
+      truth_payload_forbidden: true
+
+  perception_observation:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 5
+    deadline_ms: null
+    lifespan_ms: null
+    application_rules:
+      source_stamp_required: true
+      stale_data_must_not_be_relocalized_with_latest_tf: true
+
+  localization_safety_state:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 5
+    nominal_rate_hz: 50
+    deadline_ms: 60
+    lifespan_ms: 50
+    application_freshness_cap_ms: 100
+    max_origin_age_at_consumer_ms: 100
+    application_rules: &safety_state_rules
+      source_stamp_required: true
+      freshness_checked_with_source_time_and_local_receive_time: true
+      stale_or_missing_revokes_safety_readiness: true
+      stale_data_forbidden_for_control_or_permission: true
+      latest_tf_fallback_forbidden: true
+
+  obstacle_safety_state:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 5
+    nominal_rate_hz: 10
+    deadline_ms: 150
+    lifespan_ms: 100
+    application_freshness_cap_ms: 200
+    max_origin_age_at_consumer_ms: 200
+    application_rules: *safety_state_rules
+
+  hazard_safety_state:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 5
+    nominal_rate_hz: 10
+    deadline_ms: 150
+    lifespan_ms: 100
+    application_freshness_cap_ms: 200
+    max_origin_age_at_consumer_ms: 200
+    application_rules:
+      <<: *safety_state_rules
+      fresh_valid_observation_effect: APPLY_REGISTERED_TYPE_SEVERITY_GEOMETRY_POLICY
+      stale_or_missing_effect: REVOKE_READINESS_AND_SAFETY_PERMIT_AND_STOP
+      payload_degraded_cannot_satisfy_stream_freshness: true
+
+  diagnostic_stream:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 50
+    deadline_ms: null
+    lifespan_ms: null
+    application_rules:
+      may_authorize_motion: false
+      source_fault_ownership_must_be_preserved: true
+      human_detail_must_not_drive_program_branches: true
+
+  vehicle_command_candidate:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 1
+    deadline_ms: 40
+    lifespan_ms: 50
+    application_valid_for_cap_ms: 100
+    max_origin_age_at_consumer_ms: 50
+    application_rules: &motion_command_rules
+      steady_clock_expiry: true
+      remaining_ttl_must_only_decrease: true
+      require_run_channel_and_backend_session: true
+      reject_duplicate_or_regressed_sequence: true
+      transient_local_forbidden: true
+
+  vehicle_command_selected:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 1
+    deadline_ms: 40
+    lifespan_ms: 20
+    application_valid_for_cap_ms: 100
+    max_origin_age_at_consumer_ms: 70
+    max_hop_age_ms: 20
+    application_rules: *motion_command_rules
+
+  vehicle_command_authorized:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 1
+    deadline_ms: 40
+    lifespan_ms: 50
+    application_valid_for_cap_ms: 100
+    max_origin_age_at_consumer_ms: 120
+    max_hop_age_ms: 50
+    application_rules: *motion_command_rules
+
+  safety_permit_lease:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 1
+    deadline_ms: 100
+    lifespan_ms: 75
+    application_valid_for_cap_ms: 200
+    max_origin_age_at_consumer_ms: 75
+    application_rules: &lease_rules
+      steady_clock_expiry: true
+      remaining_ttl_must_only_decrease: true
+      transient_local_forbidden: true
+      stale_or_missing_means_deny: true
+      require_run_and_channel_session: true
+
+  execution_authorization_lease:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 1
+    deadline_ms: 200
+    lifespan_ms: 150
+    application_valid_for_cap_ms: 400
+    max_origin_age_at_consumer_ms: 150
+    application_rules: *lease_rules
+
+  system_readiness_lease:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 1
+    deadline_ms: 400
+    lifespan_ms: 200
+    application_valid_for_cap_ms: 600
+    max_origin_age_at_consumer_ms: 200
+    application_rules: *lease_rules
+
+  transport_session_lease:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 1
+    deadline_ms: 200
+    lifespan_ms: 100
+    application_valid_for_cap_ms: 300
+    max_origin_age_at_consumer_ms: 100
+    application_rules:
+      steady_clock_expiry: true
+      transient_local_forbidden: true
+      reconnect_must_change_channel_session: true
+      stale_or_missing_means_transport_not_ready: true
+
+  clock_status_lease:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 1
+    deadline_ms: 200
+    lifespan_ms: 100
+    application_valid_for_cap_ms: 300
+    max_origin_age_at_consumer_ms: 100
+    application_rules:
+      steady_clock_expiry: true
+      transient_local_forbidden: true
+      context_run_and_session_required: true
+      stale_or_missing_means_clock_not_ready: true
+      rotation_flags_are_machine_actionable: true
+
+  work_command_candidate:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 1
+    deadline_ms: 150
+    lifespan_ms: 100
+    application_valid_for_cap_ms: 300
+    max_origin_age_at_consumer_ms: 100
+    max_origin_age_at_execution_ms: 200
+    max_transport_age_per_hop_ms: 100
+    application_rules: *motion_command_rules
+
+  work_command_authorized:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 1
+    deadline_ms: 150
+    lifespan_ms: 100
+    application_valid_for_cap_ms: 200
+    max_origin_age_at_consumer_ms: 200
+    max_transport_age_per_hop_ms: 100
+    application_rules: *motion_command_rules
+
+  vehicle_state_control:
+    kind: topic
+    reliability: reliable
+    durability: volatile
+    history: keep_last
+    depth: 5
+    deadline_ms: 60
+    lifespan_ms: 50
+    application_freshness_cap_ms: 100
+    max_origin_age_at_consumer_ms: 50
+    application_rules:
+      stale_data_forbidden_for_control_or_permission: true
+      backend_session_required: true
+
+  tf_dynamic_standard:
+    kind: topic
+    standard_profile: tf2_ros_dynamic_broadcaster_qos
+    reliability: implementation_standard
+    durability: volatile
+    history: implementation_standard
+    depth: implementation_standard
+    application_rules:
+      no_application_ttl: true
+      authority_checked_per_edge: true
+
+  tf_static_standard:
+    kind: topic
+    standard_profile: tf2_ros_static_broadcaster_qos
+    reliability: reliable
+    durability: transient_local
+    history: implementation_standard
+    depth: implementation_standard
+    application_rules:
+      authority_checked_per_edge: true
+      calibration_revision_required: true
+
+  clock_standard:
+    kind: topic
+    standard_profile: rosgraph_clock_qos
+    reliability: implementation_standard
+    durability: volatile
+    history: keep_last
+    depth: 1
+    application_rules:
+      one_logical_authority_per_profile: true
+      one_physical_publisher_per_domain: true
+      never_used_for_safety_watchdog_expiry: true
+
+hard_invariants:
+  motion_permission_qos_profiles:
+    - safety_permit_lease
+    - execution_authorization_lease
+    - system_readiness_lease
+  transport_lease_qos_profiles:
+    - transport_session_lease
+  command_qos_profiles:
+    - vehicle_command_candidate
+    - vehicle_command_selected
+    - vehicle_command_authorized
+    - work_command_candidate
+    - work_command_authorized
+  safety_critical_state_qos_profiles:
+    localization_safety_state:
+      freshness_cap_ms: 100
+      stale_effect: REVOKE_READINESS_AND_PERMIT
+    obstacle_safety_state:
+      freshness_cap_ms: 200
+      stale_effect: REVOKE_SAFETY_PERMIT
+    hazard_safety_state:
+      freshness_cap_ms: 200
+      stale_effect: REVOKE_READINESS_AND_SAFETY_PERMIT_AND_STOP
+  p2_raw_sensor_qos_profiles:
+    raw_camera_image_stream: {p95_ms: 40, hard_drop_ms: 80}
+    raw_camera_info_stream: {p95_ms: 40, hard_drop_ms: 80}
+    raw_pointcloud_stream: {p95_ms: 40, hard_drop_ms: 80}
+    raw_imu_stream: {p95_ms: 30, hard_drop_ms: 50}
+    raw_odometry_stream: {p95_ms: 30, hard_drop_ms: 50}
+  p2_standard_sensor_correlation:
+    mode: CORRELATION_REGISTERED_STREAM_HEADER
+    payload_key_fields: [active_transport_session_id, registered_stream_id, payload_header_stamp, payload_header_frame_id]
+    sidecar_key_fields: [context_channel_session_id, stream_id, source_stamp, source_frame_id]
+    active_session_exact_match_required: true
+    exact_field_equality_required: true
+    unique_within_association_cache_window: true
+    association_cache_window_ms: 200
+    cache_window_starts_on_first_arrival: true
+    cache_window_must_cover_all_payload_sidecar_lifespans_and_hard_drop_ages: true
+    payload_and_sidecar_age_checked_on_arrival_pair_formation_and_consumption: true
+    cache_presence_never_extends_hard_drop_age: true
+    per_stream_hard_drop_max_transport_age_ms:
+      camera_image_raw: 80
+      camera_info: 80
+      lidar_pointcloud_raw: 80
+      imu_raw: 50
+      wheel_odometry_raw: 50
+    ambiguous_or_invalid_effect: REJECT_TIMING_AND_SAFETY_CRITICAL_SAMPLE
+  require_for_all_listed_profiles:
+    durability: volatile
+    history: keep_last
+    depth: 1
+    finite_deadline: true
+    finite_lifespan: true
+  dds_deadline_or_liveliness_is_not_safety_watchdog: true
+  external_watchdog_is_outside_ros_backend_process: true
+  measured_budget_relaxation_requires_controlled_parameter_change: true

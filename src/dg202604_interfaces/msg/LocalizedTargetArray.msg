@@ -1,0 +1,7 @@
+std_msgs/Header header
+dg202604_interfaces/MessageContext context
+dg202604_interfaces/MapRef map
+unique_identifier_msgs/UUID source_detection_batch_id
+dg202604_interfaces/TimeQuality time_quality
+dg202604_interfaces/LocalizedTarget[<=256] targets
+dg202604_interfaces/ResultStatus status

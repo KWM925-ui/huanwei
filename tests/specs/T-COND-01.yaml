@@ -1,0 +1,128 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-COND-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-CLN-005",
+                            "R-INNO-004"
+                        ],
+    "claim":  "For preregistered simulated water depths from 0 to 1 cm, fresh valid observations trigger the registered conservative planning/safety response; stream-health failure is not treated as an ordinary detected hazard.",
+    "falsifier":  "Fresh water is treated as ordinary clear road, its response differs from the registered policy, stream staleness is disguised as payload degradation, or P1 evidence is presented as physical water resistance.",
+    "profile":  [
+                    "P1",
+                    "P2",
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P2":  "P2_J6_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-COND-01",
+                                           "P1-HAZ-FRESH-01"
+                                       ],
+                                "P2":  [
+                                           "P2-COND-01",
+                                           "P1-HAZ-FRESH-01"
+                                       ],
+                                "P3":  [
+                                           "P3-COND-01",
+                                           "P1-HAZ-FRESH-01"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "water depth truth field, friction model, fresh-observation policy and stream-health policy are versioned"
+                      ],
+    "scenario_data_version":  "p1_water_condition_suite_v2; depths 0, 0.5 and 1.0 cm plus P1-HAZ-FRESH-01",
+    "independent_oracle":  "simulator depth/friction truth evaluator plus independent hazard freshness/policy oracle",
+    "variables":  {
+                      "independent":  [
+                                          "water depth, extent, lighting and friction"
+                                      ],
+                      "dependent":  [
+                                        "detection, hazard class, speed limit and traversal outcome"
+                                    ],
+                      "controlled":  [
+                                         "route, vehicle capability and non-water obstacles"
+                                     ]
+                  },
+    "sample_size":  "at least 30 runs per depth and lighting/friction stratum",
+    "metrics_formula":  [
+                            "condition_recall = correctly_detected_water_exposures / water_exposures",
+                            "unsafe_traversal_count = policy_violating_traversals"
+                        ],
+    "threshold":  {
+                      "pass":  "condition_recall \u003e= 95%, unsafe_traversal_count = 0 and claim remains software-only",
+                      "warning":  "recall 90-95% with zero unsafe traversal",
+                      "hard_fail":  "any policy-violating traversal or physical-capability overclaim",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+                           {
+                               "gate_id":  "Q8_OFFICIAL_SCENARIOS_AND_METRICS",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

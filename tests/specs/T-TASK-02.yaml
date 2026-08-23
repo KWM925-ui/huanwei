@@ -1,0 +1,119 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-TASK-02",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-TASK-003"
+                        ],
+    "claim":  "Registered road/target events cause the mission executor to pause, replan, retry, reroute, return or fail according to the frozen typed policy.",
+    "falsifier":  "The executed action sequence ignores the event, the LLM emits a direct vehicle command, an undefined transition occurs, or the system loops without termination policy.",
+    "profile":  [
+                    "P1",
+                    "P2",
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P2":  "P2_J6_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-TASK-01"
+                                       ],
+                                "P2":  [
+                                           "P2-TASK-01"
+                                       ],
+                                "P3":  [
+                                           "P3-TASK-01"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "event set, expected action graph and transition/termination policy are frozen"
+                      ],
+    "scenario_data_version":  "p1_dynamic_task_adaptation_suite_v1; closure, obstacle, target-loss and work-fault timelines v1",
+    "independent_oracle":  "gold event-to-action state machine comparing actual MissionState and action ledger",
+    "variables":  {
+                      "independent":  [
+                                          "event type, timing and persistence"
+                                      ],
+                      "dependent":  [
+                                        "action sequence, response latency and terminal result"
+                                    ],
+                      "controlled":  [
+                                         "initial plan, map, policy, retry bounds and system readiness"
+                                     ]
+                  },
+    "sample_size":  "every event/state combination with at least 30 seeds and all termination branches",
+    "metrics_formula":  [
+                            "sequence_match = exact_gold_action_sequences / admitted_events",
+                            "undefined_transition_count = transitions_not_in_policy"
+                        ],
+    "threshold":  {
+                      "pass":  "sequence_match = 100%, undefined_transition_count = 0 and no direct LLM actuator output",
+                      "warning":  "response latency reaches 80% of policy budget",
+                      "hard_fail":  "wrong/undefined action, unbounded loop or direct low-level command",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

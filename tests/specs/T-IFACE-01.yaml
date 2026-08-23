@@ -1,0 +1,129 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-IFACE-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "P-ARCH-001",
+                            "P-ARCH-003",
+                            "P-ARCH-004",
+                            "P-ARCH-005",
+                            "P-ARCH-006",
+                            "P-ARCH-007"
+                        ],
+    "claim":  "Implemented ROS 2 interfaces preserve frozen ownership, units, time/session semantics, raw-sensor pairing rules, hazard health effects and PC/J6/Gazebo/real backend domain meanings.",
+    "falsifier":  "A required field/endpoint is missing, two authorities exist, raw-sensor pairing or hazard health semantics drift, a profile-specific business semantic appears, or golden messages decode differently outside registered numeric tolerance.",
+    "profile":  [
+                    "P1",
+                    "P2",
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P2":  "P2_J6_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-IFACE-01",
+                                           "P1-SENSOR-TIME-01"
+                                       ],
+                                "P2":  [
+                                           "P2-IFACE-01",
+                                           "P1-SENSOR-TIME-01",
+                                           "P2-HIL-10"
+                                       ],
+                                "P3":  [
+                                           "P3-IFACE-01",
+                                           "P1-SENSOR-TIME-01",
+                                           "P3-END-01"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "IDL, topic/QoS/TF/lifecycle manifests and controlled registries are frozen and buildable"
+                      ],
+    "scenario_data_version":  "p1_interface_contract_suite_v2; golden wire samples, manifest snapshot and P1-SENSOR-TIME-01",
+    "independent_oracle":  "schema/manifest linter, raw-sensor association oracle and cross-language golden serialization checker",
+    "variables":  {
+                      "independent":  [
+                                          "profile binding, backend implementation and golden message variant"
+                                      ],
+                      "dependent":  [
+                                        "schema match, authority count, decoded semantics and compatibility result"
+                                    ],
+                      "controlled":  [
+                                         "interface major version, units, enum catalog and tolerance registry"
+                                     ]
+                  },
+    "sample_size":  "every implemented IDL, endpoint, profile binding, enum and golden boundary value plus every registered raw stream correlation fault",
+    "metrics_formula":  [
+                            "contract_coverage = checked_contract_items / required_contract_items",
+                            "semantic_mismatch_count = incompatible_or_profile_specific_items"
+                        ],
+    "threshold":  {
+                      "pass":  "contract_coverage = 100%, semantic_mismatch_count = 0 and all generated types build",
+                      "warning":  "declared deferred endpoint approaches its target gate",
+                      "hard_fail":  "missing required field, duplicate authority, unresolved implemented type or semantic divergence",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

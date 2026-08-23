@@ -1,0 +1,599 @@
+schema_version: "1.0.0"
+manifest_id: dg202604_lifecycle_profiles
+source_baseline:
+  document: DG-202604-BL-03
+  version: v1.1-baseline
+  sections: ["3", "9", "12", "13", "14"]
+
+contract_registries:
+  candidate_sources: candidate_sources.yaml
+  result_codes: result_codes.yaml
+  topic_manifest: topic_manifest.yaml
+  qos_profiles: qos_profiles.yaml
+  tf_authority: tf_authority.yaml
+
+state_dimensions:
+  lifecycle:
+    owner: each_managed_node
+    coordinator: system_manager
+    values: [UNCONFIGURED, INACTIVE, ACTIVE, ERROR, FINALIZED]
+    may_authorize_motion: false
+  readiness:
+    owner: system_manager
+    interface: system/readiness
+    is_expiring_lease: true
+    may_authorize_motion_alone: false
+  mission:
+    owner: mission_supervisor
+    interface: mission/state
+    may_authorize_motion_alone: false
+  safety:
+    owner: safety_monitor
+    interfaces: [safety/state, safety/permit]
+    permit_is_expiring_lease: true
+    hardware_estop_final_authority: external_safety_watchdogs
+
+identity_authority:
+  run_id:
+    sole_minter: session_manager
+    rotate_on: [new_system_run, system_reset, clock_backward_jump, profile_restart]
+  channel_session_id:
+    sole_minter: session_manager
+    rotate_on: [session_manager_restart, transport_reconnect]
+  producer_boot_id:
+    sole_minter: each_process_for_itself
+    rotate_on: [process_start]
+
+motion_gate_expression:
+  all_required:
+    - critical_nodes_active
+    - system_readiness_lease_fresh
+    - backend_and_executor_ready
+    - execution_authorization_lease_fresh
+    - selected_candidate_fresh
+    - safety_critical_localization_obstacles_and_hazards_fresh
+    - safety_permit_lease_fresh
+    - no_emergency_latch
+    - authorized_vehicle_command_fresh
+  snapshot_state_cannot_substitute_for_lease: true
+
+deployment_groups:
+  onboard_algorithm:
+    P1: [PC]
+    P2: [J6]
+    P3: [J6]
+  vehicle_backend:
+    P1: [PC]
+    P2: [PC]
+    P3: [J6]
+  work_backend:
+    P1: [PC]
+    P2: [PC]
+    P3: [J6]
+  transport_boundary:
+    P1: []
+    P2: [PC, J6]
+    P3: [J6]
+  operator_side:
+    P1: [PC]
+    P2: [OPERATOR_DEVICE]
+    P3: [OPERATOR_DEVICE]
+  external_executor:
+    P1: [GAZEBO_EXECUTOR]
+    P2: [GAZEBO_EXECUTOR]
+    P3: [MCU_VCU_OR_DEVICE_CONTROLLER]
+
+activation_phases:
+  - order: 0
+    id: external_guards
+    components: [external_safety_watchdogs]
+    exit_condition: physical_estop_and_final_watchdogs_effective
+  - order: 1
+    id: profile_transport_and_time
+    components: [profile_config, transport_adapter, session_manager, session_peer, clock_monitor, system_manager]
+    exit_condition: profile_schema_registries_transport_and_time_mode_consistent
+  - order: 2
+    id: deny_by_default_backends
+    components: [vehicle_backend_wrapper, work_backend_wrapper]
+    exit_condition: backend_sessions_and_external_watchdogs_ready_with_outputs_disabled
+  - order: 3
+    id: deny_by_default_safety_chain
+    components: [safety_monitor, command_arbiter, safety_gate, work_safety_interlock]
+    exit_condition: permit_deny_and_no_executable_command
+  - order: 4
+    id: sensors_model_and_state
+    components: [sensor_wrappers, robot_state_publisher, state_estimator]
+    exit_condition: time_quality_tf_and_vehicle_state_fresh
+  - order: 5
+    id: world_understanding
+    components: [localization, mapping, perception_backend, target_localizer, obstacle_fusion, hazard_fusion, map_manager]
+    exit_condition: localization_and_safety_world_inputs_valid
+  - order: 6
+    id: planning_control_and_task_execution
+    components: [coverage_planner, navigation, trajectory_controller, work_device_coordinator, result_verifier, task_executor, mission_supervisor]
+    exit_condition: producers_active_but_motion_leases_not_yet_granted
+  - order: 7
+    id: readiness_gate
+    components: []
+    coordinator: system_manager
+    action: evaluate_required_readiness_bits_and_publish_expiring_readiness_lease
+    exit_condition: system_readiness_fresh_and_all_required_bits_true
+  - order: 8
+    id: operator_enable
+    components: [operator_gateway, evidence_recorder]
+    exit_condition: supervisor_accepts_start_and_ui_reflects_authoritative_state
+
+components:
+  external_safety_watchdogs:
+    management: external_not_ros_lifecycle
+    deployment_group: external_executor
+    required_profiles: [P1, P2, P3]
+    always_effective: true
+    includes: [physical_estop, vehicle_final_command_watchdog, work_enable_watchdog]
+    readiness_key: external_watchdogs_ready
+    error_output: independent_safe_state
+    failure_effect: block_profile_entry
+
+  profile_config:
+    management: supervised_configuration_boundary
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [external_safety_watchdogs]
+    activate_preconditions:
+      - topic_qos_tf_and_lifecycle_manifests_valid
+      - candidate_source_registry_valid
+      - result_code_catalog_valid
+    readiness_key: profile_config_valid
+    error_output: profile_invalid
+    failure_effect: inhibit_start
+
+  system_manager:
+    management: supervised_coordinator
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [profile_config, session_manager, clock_monitor]
+    readiness_key: system_manager_alive
+    error_output: no_system_readiness_lease
+    failure_effect: readiness_lease_expires_then_vehicle_and_work_stop
+    restart_effect: [request_identity_rotation_from_session_manager, full_readiness_recheck, no_automatic_motion_resume]
+
+  transport_adapter:
+    management: lifecycle_native_or_managed_wrapper
+    deployment_group: transport_boundary
+    required_profiles: []
+    conditional_profiles:
+      P2: vendor_transport_selected
+      P3: external_vendor_transport_enabled
+    depends_on: [profile_config, external_safety_watchdogs]
+    activate_preconditions:
+      - one_transport_per_logical_flow
+      - p2_raw_sensor_flow_bindings_complete
+      - truth_and_derived_output_filters_enabled
+      - bootstrap_link_up_with_business_payload_gated
+      - queues_empty
+    ready_preconditions:
+      - peer_session_confirmed_when_cross_host
+    readiness_key: transport_session_ready
+    error_output: transport_session_closed_or_degraded
+    failure_effect: revoke_transport_readiness_and_permit
+    restart_effect: [new_channel_session_required, discard_old_queue, no_automatic_motion_resume]
+
+  session_manager:
+    management: lifecycle_native
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [profile_config]
+    activate_preconditions:
+      - local_producer_boot_id_and_authoritative_run_id_minted
+      - bootstrap_control_plane_is_only_pre_session_cross_host_flow
+      - old_session_cache_empty
+    ready_preconditions:
+      - local_session_minted_or_peer_request_and_confirm_completed
+      - active_channel_session_unique_for_profile_and_run
+      - first_identity_bound_incrementing_message_seen_for_each_manifest_designated_startup_proof_ingress_binding
+    readiness_key: active_transport_session_authoritative
+    authoritative_output: transport/session_state
+    identity_authority_ref: identity_authority
+    sole_run_id_minter: true
+    sole_channel_session_id_minter: true
+    producer_boot_id_scope: session_manager_process_only
+    accepted_rpc_does_not_imply_motion_readiness: true
+    sidecar_may_self_authorize_session: false
+    failure_effect: revoke_transport_and_sensor_readiness_permit_then_stop
+    restart_effect: [rotate_channel_session, discard_old_sensor_pairs, no_automatic_motion_resume]
+
+  session_peer:
+    management: lifecycle_native_or_managed_wrapper
+    deployment_group: transport_boundary
+    required_profiles: [P2]
+    conditional_profiles:
+      P3: external_device_transport_selected
+    depends_on: [profile_config, session_manager]
+    authority: false
+    activate_preconditions:
+      - authoritative_closed_or_degraded_session_epoch_visible
+      - selected_bootstrap_rpc_transport_resolved
+      - requester_identity_bound_to_dds_gid_or_vendor_connection_identity_and_sros2_principal_when_enabled
+      - requested_binding_set_matches_profile_manifest_hashes_qos_and_directions
+    readiness_key: peer_session_confirmed
+    pc_sidecar_publish_before_confirmed_state: forbidden
+    failure_effect: revoke_transport_and_sensor_readiness_permit_then_stop
+    restart_effect: [new_requester_boot_id, discard_old_session_response, no_automatic_motion_resume]
+
+  clock_monitor:
+    management: lifecycle_native
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [profile_config]
+    activate_preconditions: [profile_clock_authority_valid, use_sim_time_uniform]
+    readiness_key: clock_mode_and_quality_valid
+    authoritative_output: system/clock_status
+    output_context_must_match_session_manager: true
+    error_output: clock_invalid_or_stale
+    failure_effect: revoke_readiness_authorization_permit_and_control_session
+    restart_effect: [full_time_gate_recheck, no_automatic_motion_resume]
+
+  diagnostics_aggregator:
+    implementation_status: DEFERRED_BATCH_2
+    deferred_reason: domain_diagnostic_state_array_idl_is_not_in_p0_interface_batch
+    target_gate: BEFORE_DIAGNOSTICS_AGGREGATOR_IMPLEMENTATION
+    activation_required_before_target_gate: false
+    management: lifecycle_native
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [profile_config]
+    readiness_key: diagnostics_available
+    critical_for_basic_stop: false
+    error_output: diagnostics_unavailable
+    failure_effect: warn_only
+
+  vehicle_backend_wrapper:
+    management: lifecycle_native_or_managed_wrapper
+    deployment_group: vehicle_backend
+    required_profiles: [P1, P2, P3]
+    depends_on: [profile_config, external_safety_watchdogs]
+    activate_preconditions: [schema_match, backend_session_new, capabilities_valid, external_watchdog_armed]
+    readiness_key: vehicle_backend_ready
+    inactive_or_error_output: disabled_or_fault_state_only
+    executable_output_when_inactive: forbidden
+    failure_effect: external_vehicle_watchdog_stops
+    restart_effect: [new_backend_session, reject_old_commands, no_automatic_motion_resume]
+
+  work_backend_wrapper:
+    management: lifecycle_native_or_managed_wrapper
+    deployment_group: work_backend
+    required_profiles: [P1, P2, P3]
+    depends_on: [profile_config, external_safety_watchdogs]
+    activate_preconditions: [schema_match, backend_session_new, capabilities_valid, external_watchdog_armed]
+    readiness_key: work_backend_ready
+    inactive_or_error_output: disabled_or_fault_state_only
+    executable_output_when_inactive: forbidden
+    failure_effect: external_work_watchdog_disables_device
+    restart_effect: [new_backend_session, reject_old_commands, no_automatic_motion_resume]
+
+  safety_monitor:
+    management: lifecycle_native
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [clock_monitor, vehicle_backend_wrapper, work_backend_wrapper]
+    activate_preconditions: [steady_watchdog_available, physical_estop_state_known]
+    required_freshness_qos_profiles:
+      localization: localization_safety_state
+      obstacles: obstacle_safety_state
+      hazards: hazard_safety_state
+    readiness_key: safety_monitor_active
+    inactive_or_error_output: deny_or_no_permit
+    failure_effect: safety_permit_expires_then_vehicle_and_work_stop
+    restart_effect: [new_producer_boot_id, safety_recheck, no_automatic_motion_resume]
+
+  command_arbiter:
+    management: lifecycle_native
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [clock_monitor, safety_monitor]
+    candidate_source_registry: candidate_sources.yaml
+    result_code_catalog: result_codes.yaml
+    activate_preconditions:
+      - candidate_source_registry_valid
+      - all_enabled_candidate_identities_bound
+      - unknown_source_default_reject
+      - steady_watchdog_available
+    readiness_key: command_arbiter_active
+    inactive_or_error_output: no_selected_command
+    failure_effect: selected_command_expires_then_vehicle_stops
+    restart_effect: [discard_candidate_cache, new_consumer_session_handshake, no_automatic_motion_resume]
+
+  safety_gate:
+    management: lifecycle_native
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [clock_monitor, safety_monitor, command_arbiter, vehicle_backend_wrapper]
+    activate_preconditions: [default_deny, all_lease_interfaces_matched, backend_session_known]
+    result_code_catalog: result_codes.yaml
+    readiness_key: safety_gate_active
+    inactive_or_error_output: stop_or_command_expiry
+    failure_effect: authorized_command_expires_then_backend_or_external_watchdog_stops
+    restart_effect: [discard_command_cache, new_consumer_session_handshake, no_automatic_motion_resume]
+
+  work_safety_interlock:
+    management: lifecycle_native
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [clock_monitor, safety_monitor, work_backend_wrapper]
+    activate_preconditions: [default_work_disabled, all_lease_interfaces_matched, backend_session_known]
+    readiness_key: work_interlock_active
+    inactive_or_error_output: work_disabled_or_command_expiry
+    failure_effect: authorized_work_command_expires_then_external_watchdog_disables_device
+    restart_effect: [discard_command_cache, no_automatic_work_resume]
+
+  sensor_wrappers:
+    management: lifecycle_native_or_managed_wrapper
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [clock_monitor, session_manager]
+    activate_preconditions:
+      - driver_ready
+      - calibration_revision_known
+      - frame_registered
+      - time_quality_available
+      - standard_sensor_payloads_correlate_to_sensor_sample_timing
+      - active_transport_session_matches_timing_context
+      - registered_stream_header_key_reconstructable_at_receiver
+      - timing_key_exactly_matches_payload_header_and_is_unique_in_cache_window
+      - association_cache_window_covers_payload_sidecar_lifespans_and_hard_drop_age
+      - sample_age_checked_on_arrival_pair_formation_and_consumption
+      - cache_presence_does_not_extend_hard_drop_age
+      - duplicate_missing_invalid_or_ambiguous_timing_rejected
+      - p2_raw_sensor_transport_age_within_profile_budget
+      - p2_truth_payload_absent
+    readiness_key: required_sensors_fresh
+    inactive_or_error_output: invalid_or_stale_observation_only
+    valid_observation_when_inactive: forbidden
+    failure_effect: per_sensor_criticality_policy
+
+  robot_state_publisher:
+    management: managed_wrapper_for_third_party_node
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [profile_config]
+    activate_preconditions: [urdf_revision_known, calibration_revision_known, tf_authority_manifest_valid]
+    readiness_key: static_and_joint_tf_authority_ready
+    inactive_or_error_output: no_tf_claim
+    failure_effect: tf_readiness_expires_then_motion_inhibited
+
+  state_estimator:
+    management: lifecycle_native_or_managed_wrapper
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [sensor_wrappers, vehicle_backend_wrapper, robot_state_publisher, clock_monitor]
+    activate_preconditions: [time_quality_valid, odom_to_base_link_authority_unique]
+    readiness_key: state_estimate_fresh
+    inactive_or_error_output: localization_invalid_or_stale
+    failure_effect: readiness_and_permit_expire_then_stop
+
+  localization:
+    management: lifecycle_native_or_managed_wrapper
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [state_estimator, sensor_wrappers, robot_state_publisher]
+    activate_preconditions: [map_to_odom_authority_unique, map_compatible]
+    freshness_qos_profile: localization_safety_state
+    readiness_key: localization_valid
+    inactive_or_error_output: localization_invalid_or_stale
+    failure_effect: readiness_and_permit_expire_then_stop
+
+  mapping:
+    management: lifecycle_native_or_managed_wrapper
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [state_estimator, sensor_wrappers]
+    readiness_key: mapping_available_when_required
+    inactive_or_error_output: mapping_unavailable
+    failure_effect: mission_step_pause_or_fail
+
+  perception_backend:
+    management: lifecycle_native_or_managed_wrapper
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [sensor_wrappers, clock_monitor]
+    activate_preconditions: [label_set_match, model_and_preprocess_revision_known]
+    readiness_key: perception_backend_ready
+    inactive_or_error_output: invalid_detection_state
+    failure_effect: stop_new_target_creation_not_automatic_emergency_stop
+
+  target_localizer:
+    management: lifecycle_native
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [perception_backend, localization, robot_state_publisher]
+    activate_preconditions: [source_stamp_tf_lookup_available]
+    readiness_key: target_localizer_ready
+    inactive_or_error_output: stale_or_unlocalized_targets
+    failure_effect: stop_new_target_tasks
+
+  obstacle_fusion:
+    management: lifecycle_native_or_managed_wrapper
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [sensor_wrappers, localization]
+    freshness_qos_profile: obstacle_safety_state
+    readiness_key: safety_obstacle_stream_fresh
+    inactive_or_error_output: safety_obstacle_input_stale
+    failure_effect: revoke_permit_and_stop
+
+  hazard_fusion:
+    management: lifecycle_native_or_managed_wrapper
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [sensor_wrappers, localization]
+    freshness_qos_profile: hazard_safety_state
+    readiness_key: hazard_stream_fresh
+    inactive_or_error_output: hazard_input_stale
+    fresh_valid_observation_effect: APPLY_REGISTERED_TYPE_SEVERITY_GEOMETRY_POLICY
+    payload_degraded_cannot_satisfy_stream_freshness: true
+    failure_effect: REVOKE_READINESS_AND_SAFETY_PERMIT_AND_STOP
+
+  map_manager:
+    management: lifecycle_native
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [mapping, localization]
+    readiness_key: map_revision_usable
+    inactive_or_error_output: map_unavailable
+    failure_effect: mission_start_rejected_or_running_mission_stopped
+
+  coverage_planner:
+    management: lifecycle_native_or_managed_wrapper
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [map_manager, localization]
+    readiness_key: coverage_planner_active
+    inactive_or_error_output: cancel_goal_with_result
+    failure_effect: mission_step_fail_or_replan
+
+  navigation:
+    management: lifecycle_native_or_managed_wrapper
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [map_manager, localization, obstacle_fusion, hazard_fusion]
+    readiness_key: navigation_active
+    inactive_or_error_output: cancel_goal_with_result
+    failure_effect: no_new_motion_candidate_then_stop
+
+  trajectory_controller:
+    management: lifecycle_native_or_managed_wrapper
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [navigation, state_estimator, vehicle_backend_wrapper]
+    readiness_key: trajectory_controller_active
+    inactive_or_error_output: no_motion_candidate
+    failure_effect: candidate_expires_then_stop
+
+  work_device_coordinator:
+    management: lifecycle_native
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [work_safety_interlock, work_backend_wrapper]
+    readiness_key: work_coordinator_active
+    inactive_or_error_output: no_work_candidate
+    failure_effect: work_command_expires_then_device_off
+
+  result_verifier:
+    management: lifecycle_native
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [perception_backend, work_backend_wrapper]
+    readiness_key: result_verifier_available
+    inactive_or_error_output: verification_inconclusive
+    failure_effect: do_not_mark_cleaned
+
+  task_executor:
+    management: lifecycle_native
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [coverage_planner, navigation, work_device_coordinator, result_verifier]
+    readiness_key: task_executor_active
+    inactive_or_error_output: cancel_goals_and_report_stable_result
+    failure_effect: execution_authorization_eventually_revoked_then_stop
+
+  mission_supervisor:
+    management: lifecycle_native
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [task_executor, safety_monitor, system_manager]
+    activate_preconditions: [mission_state_store_ready, authorization_defaults_revoked]
+    readiness_key: mission_supervisor_active
+    inactive_or_error_output: no_execution_authorization
+    failure_effect: execution_authorization_expires_then_vehicle_and_work_stop
+    restart_effect: [new_producer_boot_id, no_automatic_motion_resume]
+
+  operator_gateway:
+    management: observed_unmanaged_or_managed_gateway
+    deployment_group: operator_side
+    required_profiles: [P1, P2, P3]
+    depends_on: [mission_supervisor]
+    readiness_key: operator_gateway_available
+    critical_for_basic_stop: false
+    inactive_or_error_output: remote_ui_unavailable
+    failure_effect: autonomous_policy_continues_but_teleop_lease_expires
+
+  evidence_recorder:
+    implementation_status: IMPLEMENTED_P0
+    management: observed_unmanaged
+    deployment_group: onboard_algorithm
+    required_profiles: [P1, P2, P3]
+    depends_on: [profile_config, clock_monitor]
+    consumes_interfaces: [diagnostics/raw, tf, tf_static, /clock, transport/session_state]
+    contract_registries:
+      - topic_manifest.yaml
+      - qos_profiles.yaml
+      - tf_authority.yaml
+      - lifecycle_profiles.yaml
+      - candidate_sources.yaml
+      - result_codes.yaml
+    activate_preconditions:
+      - run_manifest_output_ready
+      - graph_qos_tf_audit_ready
+      - raw_diagnostics_subscription_ready
+      - fault_injection_events_recordable
+    p1_04_outputs:
+      - run_manifest
+      - ros_graph_authority_snapshot
+      - qos_compatibility_snapshot
+      - tf_authority_snapshot
+      - fault_injection_timeline
+      - configuration_hashes
+    readiness_key: evidence_recording_available
+    critical_for_basic_stop: false
+    inactive_or_error_output: evidence_run_invalid_or_inconclusive
+    failure_effect: warn_only_no_control_dependency
+
+shutdown_policy:
+  order:
+    - reject_new_missions_and_revoke_execution_authorization
+    - command_vehicle_stop_and_work_off
+    - confirm_vehicle_stationary_and_work_safe
+    - deactivate_task_control_planning
+    - deactivate_world_understanding_and_sensors
+    - deactivate_backend_wrappers_last
+  confirmation_timeout_effect:
+    continue_shutdown: false
+    escalate_to: protective_or_max_available_brake_and_external_watchdog
+    latch_fault: SHUTDOWN_NOT_CONFIRMED
+
+restart_policy:
+  applies_to: any_critical_command_or_lease_producer_or_consumer
+  actions:
+    - revoke_execution_authorization_and_safety_permit
+    - rotate_run_id_or_complete_new_channel_session_handshake
+    - discard_old_commands_actions_and_caches
+    - rerun_readiness_and_safety_gates
+    - require_new_operator_or_scheduler_intent
+  automatic_motion_resume: false
+
+validation_invariants:
+  - lifecycle_active_never_equals_motion_authorized
+  - every_component_dependency_resolves
+  - activation_dependency_precedes_consumer
+  - critical_component_has_readiness_key_and_failure_effect
+  - backend_and_safety_chain_activate_default_deny_before_motion_producers
+  - hmi_logs_and_evaluator_not_required_for_basic_stop
+  - external_watchdogs_not_controlled_by_ros_lifecycle
+  - implemented_component_must_resolve_in_activation_phase
+  - deferred_component_must_not_be_dependency_of_implemented_component
+  - evidence_recorder_independent_of_deferred_diagnostic_aggregate
+  - command_arbiter_identity_and_priority_resolve_in_candidate_source_registry
+  - all_machine_result_codes_resolve_in_stable_result_code_catalog
+  - p2_raw_sensor_payload_and_timing_routes_ready_before_sensor_wrappers
+  - standard_sensor_timing_uses_registered_stream_header_key_only
+  - standard_sensor_timing_key_includes_active_transport_session
+  - standard_sensor_timing_cache_window_is_bounded_and_covers_transport_age
+  - session_manager_is_independent_active_session_authority_in_all_profiles
+  - session_peer_is_non_authoritative_and_required_for_cross_host_or_external_device_profiles
+  - vendor_transport_adapter_is_conditionally_enabled_not_required_for_native_dds
+  - bootstrap_control_plane_is_only_cross_host_flow_allowed_before_session_ready
+  - session_ready_requires_confirm_and_first_identity_bound_message_per_manifest_startup_proof_binding
+  - event_only_ingress_binding_does_not_block_session_ready
+  - standard_sensor_cache_never_extends_hard_drop_age
+  - hazard_stale_or_missing_always_revokes_readiness_permit_and_stops
+  - hazard_fresh_observation_policy_is_distinct_from_stream_health_failure

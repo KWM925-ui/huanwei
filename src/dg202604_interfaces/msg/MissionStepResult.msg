@@ -1,0 +1,19 @@
+uint8 COMPLETED=1
+uint8 PARTIALLY_COMPLETED=2
+uint8 SKIPPED=3
+uint8 CANCELED=4
+uint8 STOPPED=5
+uint8 FAILED=6
+uint8 SAFETY_STOPPED=7
+
+unique_identifier_msgs/UUID step_id
+bool has_task_id
+unique_identifier_msgs/UUID task_id
+uint32 step_index
+uint8 outcome
+uint32 attempt_count
+float32 completed_area_m2
+float32 reachable_area_m2
+float32 omitted_area_m2
+dg202604_interfaces/ResultStatus status
+dg202604_interfaces/EvidenceRef[<=8] evidence_refs

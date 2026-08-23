@@ -1,0 +1,119 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-CLN-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-CLN-002"
+                        ],
+    "claim":  "A detected litter target can be localized, assigned, approached, cleaned and independently verified with every stage and failure retained.",
+    "falsifier":  "The task reports CLEANED without verifier evidence, loses target identity, silently skips a stage, or excludes an admitted failure.",
+    "profile":  [
+                    "P1",
+                    "P2",
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P2":  "P2_J6_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-CLN-01"
+                                       ],
+                                "P2":  [
+                                           "P2-CLN-01"
+                                       ],
+                                "P3":  [
+                                           "P3-CLN-01"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "frozen litter classes, target truth, work-device simulator and verification policy are loaded"
+                      ],
+    "scenario_data_version":  "p1_target_cleaning_suite_v1; litter placement strata and truth labels v1",
+    "independent_oracle":  "simulator truth plus before/after evaluator that is isolated from the result_verifier",
+    "variables":  {
+                      "independent":  [
+                                          "litter class, pose, occlusion and cleaning difficulty"
+                                      ],
+                      "dependent":  [
+                                        "stage success, end-to-end success and retry count"
+                                    ],
+                      "controlled":  [
+                                         "vehicle/work capabilities, map, verifier threshold and timeout"
+                                     ]
+                  },
+    "sample_size":  "at least 100 admitted targets, stratified by class, distance and occlusion",
+    "metrics_formula":  [
+                            "end_to_end_success = oracle_verified_cleaned_targets / admitted_targets",
+                            "stage_success = successful_stage_transitions / eligible_stage_attempts"
+                        ],
+    "threshold":  {
+                      "pass":  "end-to-end point estimate \u003e= 90%, zero false CLEANED states and complete stage denominators",
+                      "warning":  "success is 85-90% or any stratum has fewer than 20 targets",
+                      "hard_fail":  "any CLEANED without independent evidence, identity break or hidden failure",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

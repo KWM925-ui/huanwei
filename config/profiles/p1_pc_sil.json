@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0.0",
+  "profile_id": "P1",
+  "profile_name": "PC-SIL",
+  "config_version": "1.0.0",
+  "runtime_switching_allowed": false,
+  "manifest_sources": [
+    "config/interfaces/candidate_sources.yaml",
+    "config/interfaces/lifecycle_profiles.yaml",
+    "config/interfaces/qos_profiles.yaml",
+    "config/interfaces/result_codes.yaml",
+    "config/interfaces/tf_authority.yaml",
+    "config/interfaces/topic_manifest.yaml"
+  ],
+  "clock_policy": {
+    "mode": "SIM_TIME",
+    "use_sim_time": true,
+    "authority_topic": "/clock",
+    "logical_authority_count": 1,
+    "startup_required_advances": 1,
+    "stall_timeout_ms": 500,
+    "maturity": "PROVISIONAL_P1"
+  },
+  "readiness_policy": {
+    "publish_period_ms": 200,
+    "valid_for_ms": 600,
+    "max_origin_age_ms": 200,
+    "required_components": [
+      {"name": "external_safety_watchdogs", "capability_required": false},
+      {"name": "vehicle_backend_wrapper", "capability_required": true},
+      {"name": "work_backend_wrapper", "capability_required": true},
+      {"name": "safety_monitor", "capability_required": false},
+      {"name": "command_arbiter", "capability_required": false},
+      {"name": "safety_gate", "capability_required": false},
+      {"name": "work_safety_interlock", "capability_required": false},
+      {"name": "sensor_wrappers", "capability_required": false},
+      {"name": "robot_state_publisher", "capability_required": false},
+      {"name": "state_estimation", "capability_required": false},
+      {"name": "localization", "capability_required": false},
+      {"name": "safety_obstacle_perception", "capability_required": true},
+      {"name": "hazard_fusion", "capability_required": false},
+      {"name": "mapping", "capability_required": false},
+      {"name": "coverage_planner", "capability_required": false},
+      {"name": "navigation", "capability_required": false},
+      {"name": "trajectory_controller", "capability_required": false},
+      {"name": "work_device_coordinator", "capability_required": false},
+      {"name": "result_verifier", "capability_required": false},
+      {"name": "task_executor", "capability_required": false},
+      {"name": "mission_supervisor", "capability_required": false}
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+uint8 IDLE=0
+uint8 STARTING=1
+uint8 RUNNING=2
+uint8 PAUSING=3
+uint8 PAUSED=4
+uint8 RETURNING=5
+uint8 CANCELING=6
+uint8 CANCELED=7
+uint8 STOPPING=8
+uint8 STOPPED=9
+uint8 COMPLETED=10
+uint8 FAILED=11
+uint8 SAFETY_STOPPED=12
+
+uint8 INTENT_START=1
+uint8 INTENT_PAUSE=2
+uint8 INTENT_RESUME=3
+uint8 INTENT_RETURN_HOME=4
+uint8 INTENT_CANCEL=5
+uint8 INTENT_STOP=6
+
+std_msgs/Header header
+dg202604_interfaces/MessageContext context
+bool has_mission_id
+unique_identifier_msgs/UUID mission_id
+uint8 state
+uint64 state_revision
+bool has_current_step_id
+unique_identifier_msgs/UUID current_step_id
+float32 overall_progress
+dg202604_interfaces/ResultStatus last_transition
+bool can_pause
+bool can_resume
+bool can_return_home
+bool can_cancel
+uint8[<=6] next_allowed_intents

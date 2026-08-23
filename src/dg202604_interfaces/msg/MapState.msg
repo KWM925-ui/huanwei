@@ -1,0 +1,21 @@
+uint8 STORAGE_UNSAVED=0
+uint8 STORAGE_SAVING=1
+uint8 STORAGE_SAVED=2
+uint8 STORAGE_FAILED=3
+
+std_msgs/Header header
+dg202604_interfaces/MessageContext context
+dg202604_interfaces/MapRef map
+string<=64 display_name
+builtin_interfaces/Time created_stamp
+builtin_interfaces/Time updated_stamp
+geometry_msgs/Point32[<=128] bounds_points
+bool has_z_bounds
+float32 min_z_m
+float32 max_z_m
+uint8 storage_state
+string<=64 localization_compatibility_version
+string<=128 localization_compatibility_hash
+bool active
+bool usable_for_navigation
+dg202604_interfaces/ResultStatus status

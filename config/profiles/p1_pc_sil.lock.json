@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0.0",
+  "profile_path": "config/profiles/p1_pc_sil.json",
+  "profile_sha256": "1d161e96043bc4c10e909135e97de69f4057a3a7974395e25694f752d2061eef",
+  "manifest_tree": {
+    "algorithm": "sha256(canonical-json([{path,sha256}]))",
+    "file_count": 6,
+    "sha256": "57de758ae5cd3dfd29798b8f4d9a8b2d50c59585996d13e47b2ccb38d720b94e"
+  },
+  "config_hash": "22705b96418484ae245a574896dabfd4ad6005215c8d9b1201553ec1802479fa"
+}

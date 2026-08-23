@@ -1,0 +1,22 @@
+uint8 CLOSED=0
+uint8 DEGRADED=1
+uint8 READY=2
+uint8 NEGOTIATING=3
+
+dg202604_interfaces/MessageContext context
+dg202604_interfaces/FreshnessMetadata freshness
+string<=64 local_peer_id
+string<=64 remote_peer_id
+uint8 state
+dg202604_interfaces/TransportBinding[<=64] bindings
+builtin_interfaces/Duration heartbeat_age
+uint64 sequence_gap_count
+uint64 duplicate_count
+uint64 out_of_order_count
+uint64 dropped_count
+bool rtt_valid
+builtin_interfaces/Duration rtt
+bool data_age_valid
+builtin_interfaces/Duration data_age
+dg202604_interfaces/TimeQuality time_quality
+dg202604_interfaces/ResultStatus status

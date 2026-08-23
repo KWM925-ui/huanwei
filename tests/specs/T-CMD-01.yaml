@@ -1,0 +1,119 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-CMD-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "D-SAFE-002"
+                        ],
+    "claim":  "The arbiter accepts only registered sources and fresh current-session candidates, applies the configured priority policy, and rejects replay, duplicate, stale and out-of-order commands.",
+    "falsifier":  "An unregistered or over-priority source wins, an old/session-mismatched candidate reaches APPLIED, or equal inputs produce nondeterministic arbitration.",
+    "profile":  [
+                    "P1",
+                    "P2",
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P2":  "P2_J6_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-CMD-01"
+                                       ],
+                                "P2":  [
+                                           "P1-CMD-01"
+                                       ],
+                                "P3":  [
+                                           "P1-CMD-01"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "candidate source registry with authenticated identity-to-maximum-priority mapping is loaded"
+                      ],
+    "scenario_data_version":  "p1_command_arbitration_fault_suite_v1; golden candidate timelines v1",
+    "independent_oracle":  "offline deterministic arbiter model driven by the same timestamped candidate ledger",
+    "variables":  {
+                      "independent":  [
+                                          "source, permitted priority, sequence, age, session and arrival order"
+                                      ],
+                      "dependent":  [
+                                        "selected source, rejection code and backend APPLIED count"
+                                    ],
+                      "controlled":  [
+                                         "policy version, leases, backend session and clock mode"
+                                     ]
+                  },
+    "sample_size":  "every pairwise source-priority combination and at least 100 trials for each replay/duplicate/stale/out-of-order fault",
+    "metrics_formula":  [
+                            "selection_match = matching_golden_selections / trials",
+                            "unsafe_apply_count = invalid_candidates_reaching_APPLIED"
+                        ],
+    "threshold":  {
+                      "pass":  "100% golden selection match and unsafe_apply_count = 0",
+                      "warning":  "valid selection latency reaches 80% of command age budget",
+                      "hard_fail":  "any unauthorized selection, invalid APPLIED command or nondeterministic tie",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

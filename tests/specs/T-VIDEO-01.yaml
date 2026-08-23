@@ -1,0 +1,84 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-VIDEO-01",
+    "version":  "0.1-draft",
+    "status":  "PLANNED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "SUBMISSION_ARTIFACT",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-DEL-004",
+                            "R-COMP-002"
+                        ],
+    "claim":  "TODO: freeze one falsifiable claim before this specification can become executable",
+    "falsifier":  "TODO: define the result that disproves the claim before execution",
+    "profile":  [
+                    "SUB"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "SUB":  "SUB_ARTIFACT_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "SUB":  [
+
+                                        ]
+                            },
+    "preconditions":  [
+
+                      ],
+    "scenario_data_version":  "TODO",
+    "independent_oracle":  "TODO",
+    "variables":  {
+                      "independent":  [
+
+                                      ],
+                      "dependent":  [
+
+                                    ],
+                      "controlled":  [
+
+                                     ]
+                  },
+    "sample_size":  "TODO",
+    "metrics_formula":  [
+
+                        ],
+    "threshold":  {
+                      "pass":  "TODO",
+                      "warning":  "TODO",
+                      "hard_fail":  "TODO",
+                      "maturity":  "TODO"
+                  },
+    "allowed_exclusions":  [
+
+                           ],
+    "observability":  [
+
+                      ],
+    "artifacts":  [
+                      "run_manifest",
+                      "raw_logs",
+                      "automated_report",
+                      "failure_samples",
+                      "evidence_hashes"
+                  ],
+    "hardware_gates":  [
+
+                       ],
+    "official_gates":  [
+
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "KEEP_PLANNED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "replace all TODO fields and pass lint before RUNNABLE"
+                      ]
+}

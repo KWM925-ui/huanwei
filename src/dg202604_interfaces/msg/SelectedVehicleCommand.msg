@@ -1,0 +1,9 @@
+dg202604_interfaces/CommandMetadata metadata
+dg202604_interfaces/FreshnessMetadata freshness
+unique_identifier_msgs/UUID origin_command_id
+unique_identifier_msgs/UUID target_backend_session_id
+unique_identifier_msgs/UUID execution_authorization_id
+string<=64 selected_source
+dg202604_interfaces/ResultCode selection_reason
+dg202604_interfaces/RejectedCandidateSummary[<=16] rejected_candidates
+dg202604_interfaces/VehicleMotionCommand command

@@ -1,0 +1,27 @@
+uint8 DETECTED=1
+uint8 ASSIGNED=2
+uint8 APPROACHING=3
+uint8 CLEANING=4
+uint8 CLEANED=5
+uint8 FAILED=6
+uint8 STALE=7
+
+unique_identifier_msgs/UUID target_id
+uint64 target_revision
+uint32 class_id
+float32 confidence
+dg202604_interfaces/MapRef map
+bool pose_valid
+geometry_msgs/PoseWithCovariance pose
+uint8 state
+builtin_interfaces/Time first_observed_stamp
+builtin_interfaces/Time last_observed_stamp
+uint32 observation_count
+unique_identifier_msgs/UUID latest_observation_id
+bool has_assigned_mission_id
+unique_identifier_msgs/UUID assigned_mission_id
+bool has_assigned_task_id
+unique_identifier_msgs/UUID assigned_task_id
+dg202604_interfaces/EvidenceRef[<=8] before_evidence
+dg202604_interfaces/EvidenceRef[<=8] after_evidence
+dg202604_interfaces/ResultStatus failure_status

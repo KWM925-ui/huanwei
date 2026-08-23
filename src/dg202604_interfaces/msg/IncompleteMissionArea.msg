@@ -1,0 +1,10 @@
+bool has_area_id
+unique_identifier_msgs/UUID area_id
+bool has_step_id
+unique_identifier_msgs/UUID step_id
+dg202604_interfaces/MapRef map
+bool boundary_valid
+geometry_msgs/Point32[<=64] boundary_points
+float32 remaining_area_m2
+dg202604_interfaces/ResultCode reason
+dg202604_interfaces/EvidenceRef[<=8] evidence_refs

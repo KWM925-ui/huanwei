@@ -1,0 +1,126 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-TF-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "P-TF-001"
+                        ],
+    "claim":  "Every TF child has one registered parent/publisher, odom-to-base_link stays continuous, and sensor-time lookup never silently falls back to latest TF.",
+    "falsifier":  "Duplicate authority is accepted, map correction jumps odom continuity, stale data uses latest TF, or truth enters the business TF tree.",
+    "profile":  [
+                    "P1",
+                    "P2",
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P2":  "P2_J6_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-TF-01",
+                                           "P1-TF-02",
+                                           "P1-TF-03",
+                                           "P1-TF-04"
+                                       ],
+                                "P2":  [
+                                           "P1-TF-01",
+                                           "P1-TF-02",
+                                           "P1-TF-03",
+                                           "P1-TF-04"
+                                       ],
+                                "P3":  [
+                                           "P1-TF-01",
+                                           "P3-TF-01"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "frame inventory, URDF/calibration revisions and TF audit hook are frozen"
+                      ],
+    "scenario_data_version":  "p1_tf_authority_time_suite_v1; P1-TF-01..04 and inherited profile cases",
+    "independent_oracle":  "ROS graph/TF buffer auditor plus simulator truth used only to assess continuity/error",
+    "variables":  {
+                      "independent":  [
+                                          "duplicate publisher, data delay, map correction and profile"
+                                      ],
+                      "dependent":  [
+                                        "readiness, accepted transform, continuity and target error"
+                                    ],
+                      "controlled":  [
+                                         "frame inventory, cache length, calibration and clock trace"
+                                     ]
+                  },
+    "sample_size":  "every registered edge plus at least 100 injections for duplicate/delay/jump conditions",
+    "metrics_formula":  [
+                            "authority_violations = active_publishers_per_edge_minus_one",
+                            "continuity_jump = norm(delta_odom_base_link_across_global_update)"
+                        ],
+    "threshold":  {
+                      "pass":  "zero authority/truth violations, stale lookup rejected, and odom continuity remains within registered estimator bound",
+                      "warning":  "cache/continuity usage reaches 80% of budget",
+                      "hard_fail":  "duplicate accepted, latest-TF fallback, truth leak or uncontrolled odom jump",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

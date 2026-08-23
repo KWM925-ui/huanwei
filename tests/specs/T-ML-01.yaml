@@ -1,0 +1,119 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-ML-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "P-ML-001"
+                        ],
+    "claim":  "The frozen detector exports FP32 to ONNX and PTQ/HBM-simulator artifacts with bounded metric loss, reproducible preprocessing and no undeclared fallback.",
+    "falsifier":  "FP32-to-ONNX drops \u003e0.2 percentage points, quantization drops \u003e2 points or class recall \u003e3 points, preprocessing differs, or fallback is unregistered.",
+    "profile":  [
+                    "P1",
+                    "P2"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "DESIGN_ONLY",
+                                        "P2":  "P2_J6_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-ML-01"
+                                       ],
+                                "P2":  [
+                                           "P2-HIL-10"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "frozen train/calibration/test splits, model hash, preprocessing/NMS and toolchain version are recorded"
+                      ],
+    "scenario_data_version":  "p1_model_quantization_benchmark_v1; \u003e=1000-image held-out split and representative calibration set v1",
+    "independent_oracle":  "common evaluator running decoded outputs from every artifact on the same immutable test split",
+    "variables":  {
+                      "independent":  [
+                                          "FP32 framework, ONNX and PTQ/HBM-simulator artifact"
+                                      ],
+                      "dependent":  [
+                                        "primary metric, per-class recall, latency and unsupported operators"
+                                    ],
+                      "controlled":  [
+                                         "test split, preprocessing, NMS, thresholds and evaluator version"
+                                     ]
+                  },
+    "sample_size":  "all held-out images (initial target \u003e=1000) with preregistered minimum positives per required class",
+    "metrics_formula":  [
+                            "metric_drop_pp = baseline_metric_pp - candidate_metric_pp",
+                            "class_recall_drop_pp = baseline_recall_pp - candidate_recall_pp"
+                        ],
+    "threshold":  {
+                      "pass":  "ONNX drop \u003c=0.2 pp; PTQ drop \u003c=2 pp; each class recall drop \u003c=3 pp; absolute target remains satisfied",
+                      "warning":  "any drop reaches 80% of its limit or a class is statistically underpowered",
+                      "hard_fail":  "threshold breach, split leakage, preprocessing mismatch or undeclared fallback",
+                      "maturity":  "P1_DESIGN_ONLY"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+                           {
+                               "gate_id":  "Q3_REQUIRED_MODELS_FOR_QUANTIZATION",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "Q4_J6_VERSION_MATRIX",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           }
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

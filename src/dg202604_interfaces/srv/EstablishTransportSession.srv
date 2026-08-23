@@ -1,0 +1,35 @@
+uint8 REQUEST=1
+uint8 CONFIRM=2
+uint8 PROFILE_P1=1
+uint8 PROFILE_P2=2
+uint8 PROFILE_P3=3
+
+dg202604_interfaces/SchemaVersion schema_version
+uint8 phase
+unique_identifier_msgs/UUID request_id
+unique_identifier_msgs/UUID requester_boot_id
+unique_identifier_msgs/UUID expected_authority_run_id
+unique_identifier_msgs/UUID expected_authority_boot_id
+unique_identifier_msgs/UUID client_nonce
+unique_identifier_msgs/UUID confirmed_channel_session_id
+uint8 requested_profile
+string<=64 requester_peer_id
+string<=64 authority_peer_id
+string<=128 profile_config_hash
+string<=128 canonical_binding_set_hash
+builtin_interfaces/Time generated_stamp
+builtin_interfaces/Duration max_transport_age
+dg202604_interfaces/TransportBinding[<=64] requested_bindings
+---
+uint8 RESPONSE_REQUEST=1
+uint8 RESPONSE_CONFIRM=2
+
+bool accepted
+uint8 phase
+unique_identifier_msgs/UUID request_id
+unique_identifier_msgs/UUID client_nonce
+unique_identifier_msgs/UUID authority_run_id
+unique_identifier_msgs/UUID authority_boot_id
+string<=128 accepted_binding_set_hash
+dg202604_interfaces/TransportSessionState session_state
+dg202604_interfaces/ResultStatus status

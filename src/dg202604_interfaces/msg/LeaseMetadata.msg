@@ -1,0 +1,5 @@
+dg202604_interfaces/MessageContext context
+unique_identifier_msgs/UUID lease_id
+dg202604_interfaces/FreshnessMetadata freshness
+bool revoked
+dg202604_interfaces/ResultStatus revoke_status

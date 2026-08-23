@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0.0",
+  "scenario_id": "P1-00-BINDING-SMOKE",
+  "scenario_version": "1.0.0",
+  "session_id": "00000000-0000-4000-8000-000000000100",
+  "stimulus": {
+    "sequence": 1,
+    "payload": "binding-smoke"
+  },
+  "expected_oracle_result": {
+    "accepted": true,
+    "observed_sequence": 1,
+    "result_code": "MATCH"
+  }
+}

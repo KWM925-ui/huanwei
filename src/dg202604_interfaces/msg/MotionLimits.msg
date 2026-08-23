@@ -1,0 +1,14 @@
+uint32 VALID_MAX_FORWARD_SPEED=1
+uint32 VALID_MAX_REVERSE_SPEED=2
+uint32 VALID_MAX_ACCELERATION=4
+uint32 VALID_MAX_DECELERATION=8
+uint32 VALID_MAX_FRONT_WHEEL_ANGLE=16
+uint32 VALID_MAX_FRONT_WHEEL_ANGLE_RATE=32
+
+uint32 valid_fields
+float32 max_forward_speed_mps
+float32 max_reverse_speed_mps
+float32 max_acceleration_mps2
+float32 max_deceleration_mps2
+float32 max_front_wheel_angle_rad
+float32 max_front_wheel_angle_rate_radps

@@ -1,0 +1,121 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-HIL-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-HIL-001",
+                            "R-HIL-002"
+                        ],
+    "claim":  "P1 produces a reproducible J6 compatibility package, and P2 proves onboard algorithms have causal responsibility for the closed loop rather than PC precomputation.",
+    "falsifier":  "The P1 package lacks reproducible model/interface checks, or in P2 the loop continues after J6 algorithms stop or fails when non-whitelisted PC algorithms stop.",
+    "profile":  [
+                    "P1",
+                    "P2"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "DESIGN_ONLY",
+                                        "P2":  "P2_J6_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-HIL-COMPAT-01"
+                                       ],
+                                "P2":  [
+                                           "P2-HIL-01",
+                                           "P2-HIL-10"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "P1 compatibility runs use frozen ONNX/operator/interface inputs; P2 additionally closes J6 hardware and transport gates"
+                      ],
+    "scenario_data_version":  "p1_j6_compatibility_pack_v1 and p2_hil_causality_suite_v1",
+    "independent_oracle":  "process/network allowlist auditor plus external scenario evaluator",
+    "variables":  {
+                      "independent":  [
+                                          "artifact version and controlled PC/J6 process shutdown"
+                                      ],
+                      "dependent":  [
+                                        "compatibility result, loop completion and publisher provenance"
+                                    ],
+                      "controlled":  [
+                                         "input replay, interface hash, transport and scenario seed"
+                                     ]
+                  },
+    "sample_size":  "all required models/interfaces in P1; at least 30 P2 causality trials per shutdown condition",
+    "metrics_formula":  [
+                            "compatibility_coverage = checked_required_artifacts / required_artifacts",
+                            "causal_pass_rate = correct_loop_responses / shutdown_trials"
+                        ],
+    "threshold":  {
+                      "pass":  "P1 compatibility_coverage = 100%; P2 causal_pass_rate = 100% with zero PC algorithm publishers",
+                      "warning":  "P1 supports only simulator and remains DESIGN_ONLY",
+                      "hard_fail":  "PC precomputation, truth leak, unregistered fallback or missing required artifact",
+                      "maturity":  "P1_DESIGN_ONLY_P2_MEASURED"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+                           {
+                               "gate_id":  "Q4_J6_VERSION_MATRIX",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "Q5_J6_DDS_OR_VENDOR_ADAPTER",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           }
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

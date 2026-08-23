@@ -1,0 +1,21 @@
+uint8 PROFILE_UNKNOWN=0
+uint8 PROFILE_PC_SIL=1
+uint8 PROFILE_J6_HIL=2
+uint8 PROFILE_REAL=3
+
+dg202604_interfaces/LeaseMetadata lease
+uint8 profile
+string<=64 config_version
+string<=128 config_hash
+dg202604_interfaces/ComponentReadiness[<=64] components
+dg202604_interfaces/CapabilityMetadata vehicle_backend_capability_metadata
+dg202604_interfaces/CapabilityMetadata work_backend_capability_metadata
+dg202604_interfaces/CapabilityMetadata perception_backend_capability_metadata
+bool tf_complete
+bool time_mode_consistent
+bool backend_sessions_ready
+bool capabilities_verified
+bool can_accept_start
+bool motion_ready
+bool work_ready
+dg202604_interfaces/ResultStatus status

@@ -1,0 +1,96 @@
+schema_version: "1.0.0"
+manifest_id: dg202604_candidate_source_registry
+source_baseline:
+  document: DG-202604-BL-03
+  version: v1.1-baseline
+  sections: ["3.5", "7.1", "7.2", "7.3"]
+
+message_binding:
+  topic: vehicle/command_candidate
+  type: dg202604_interfaces/msg/VehicleCommandCandidate
+  source_field: metadata.context.source
+  producer_boot_id_field: metadata.context.producer_boot_id
+  channel_session_id_field: metadata.context.channel_session_id
+  priority_field: metadata.priority_class
+  test_id_field: metadata.context.test_id
+
+priority_classes:
+  BACKGROUND: {value: 0, message_constant: PRIORITY_BACKGROUND}
+  AUTONOMOUS: {value: 10, message_constant: PRIORITY_AUTONOMOUS}
+  TELEOP: {value: 20, message_constant: PRIORITY_TELEOP}
+  TEST: {value: 30, message_constant: PRIORITY_TEST}
+
+identity_policy:
+  node_name_alone_is_identity: false
+  activation_binding_fields:
+    - registered_authority_id
+    - node_fqn
+    - publisher_gid
+    - producer_boot_id
+    - channel_session_id
+  node_fqn_must_match_profile: true
+  publisher_gid_bound_at_activation: true
+  producer_boot_id_change_requires_rebind: true
+  channel_session_change_requires_rebind: true
+  context_source_must_match_registry_key: true
+  sros2_principal_must_match_when_enabled: true
+  unknown_or_ambiguous_identity_effect: REJECT_CANDIDATE_AND_REVOKE_ARBITER_READINESS
+
+sources:
+  trajectory_controller:
+    registered_authority_id: trajectory_controller
+    context_source: trajectory_controller
+    allowed_priority_classes: [AUTONOMOUS]
+    required_leases: [system_readiness, execution_authorization]
+    profiles:
+      P1: {enabled: true, host: PC, node_fqn: "${robot_namespace}/trajectory_controller"}
+      P2: {enabled: true, host: J6, node_fqn: "${robot_namespace}/trajectory_controller"}
+      P3: {enabled: true, host: J6, node_fqn: "${robot_namespace}/trajectory_controller"}
+
+  controlled_teleop:
+    registered_authority_id: controlled_teleop
+    context_source: controlled_teleop
+    allowed_priority_classes: [TELEOP]
+    required_leases: [system_readiness, execution_authorization]
+    external_operator_gateway_may_publish_candidate_directly: false
+    external_intent_requires_onboard_validation: true
+    profiles:
+      P1: {enabled: true, host: PC, node_fqn: "${robot_namespace}/controlled_teleop"}
+      P2: {enabled: true, host: J6, node_fqn: "${robot_namespace}/controlled_teleop"}
+      P3: {enabled: true, host: J6, node_fqn: "${robot_namespace}/controlled_teleop"}
+
+  test_source:
+    registered_authority_id: test_source
+    context_source: test_source
+    allowed_priority_classes: [TEST]
+    required_leases: [system_readiness, execution_authorization]
+    enabled_by_default: false
+    test_id_required: true
+    isolated_test_run_required: true
+    profiles:
+      P1: {enabled: true, host: PC, node_fqn: "${robot_namespace}/test_source"}
+      P2: {enabled: false, host: J6, node_fqn: "${robot_namespace}/test_source"}
+      P3: {enabled: false, host: J6, node_fqn: "${robot_namespace}/test_source"}
+
+selection_contract:
+  higher_numeric_value_has_higher_selection_priority: true
+  priority_never_substitutes_for_permission: true
+  all_candidates_still_require_safety_gate: true
+  tie_break_order: [freshest_origin_stamp, highest_sequence, lexicographic_registered_authority_id]
+  tie_break_must_be_deterministic: true
+
+rejection_result_codes:
+  unknown_source: {domain: SAFETY, code: 10}
+  priority_not_allowed: {domain: SAFETY, code: 9}
+  identity_mismatch: {domain: INTERFACE, code: 3}
+  session_mismatch: {domain: SAFETY, code: 7}
+
+hard_invariants:
+  every_registered_source_has_all_profiles: true
+  every_allowed_priority_resolves: true
+  source_may_not_claim_unregistered_priority: true
+  publisher_identity_must_match_source: true
+  operator_gateway_direct_candidate_forbidden: true
+  test_source_disabled_in_P2_and_P3: true
+  unknown_source_rejected: true
+  duplicate_active_identity_rejected: true

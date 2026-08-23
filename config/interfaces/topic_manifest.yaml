@@ -1,0 +1,1224 @@
+schema_version: "1.0.0"
+manifest_id: dg202604_topic_manifest
+interface_package: dg202604_interfaces
+source_baseline:
+  document: DG-202604-BL-03
+  version: v1.1-baseline
+  sections: ["3.5", "4", "5", "6", "7", "8", "9", "10", "11", "13"]
+
+naming:
+  robot_namespaced_by_default: true
+  only_global_name: /clock
+  concrete_example_namespace: /robot_01
+
+contract_registries:
+  candidate_sources: candidate_sources.yaml
+  result_codes: result_codes.yaml
+
+transport_bindings:
+  p1_pc_local_dds:
+    profile: P1
+    kind: ROS2_DDS_LOCAL
+    publisher_host: PC
+    consumer_host: PC
+    resolved: true
+
+  p2_j6_local_dds:
+    profile: P2
+    kind: ROS2_DDS_LOCAL
+    publisher_host: J6
+    consumer_host: J6
+    resolved: true
+
+  p2_pc_local_dds:
+    profile: P2
+    kind: ROS2_DDS_LOCAL
+    publisher_host: PC
+    consumer_host: PC
+    resolved: true
+
+  p2_peer_session_bootstrap:
+    profile: P2
+    kind: PROFILE_SELECTED_BIDIRECTIONAL_RPC_AND_STATE
+    direction: BIDIRECTIONAL
+    authority_host: J6
+    peer_host: PC
+    allowed_implementations: [ROS2_DDS_CROSS_HOST, VENDOR_TRANSPORT_ADAPTER]
+    exactly_one_implementation: true
+    request_response_and_state_must_share_implementation: true
+    bootstrap_allowed_before_session_ready: true
+    pre_ready_business_payload_delivery_or_execution_forbidden: true
+    pre_ready_session_proof_packets_quarantined: true
+    pre_ready_final_command_or_work_command_forbidden: true
+    allowed_logical_flows: [transport/session/establish, transport/session_state]
+    startup_proof_required_ingress_flows:
+      - sensors/camera/image_raw
+      - sensors/camera/camera_info
+      - sensors/lidar/points
+      - sensors/imu/data
+      - sensors/wheel/odometry
+      - sensors/sample_timing
+      - vehicle/state
+      - vehicle/capabilities
+      - work/state
+      - work/capabilities
+      - energy/state
+      - /clock
+      - joint_states
+    event_only_ingress_flows_not_required_for_startup_proof:
+      - vehicle/command_ack
+      - work/command_ack
+      - diagnostics/raw
+    resolved: false
+    readiness_when_unresolved: false
+
+  p2_pc_to_j6_hil:
+    profile: P2
+    kind: PROFILE_SELECTED_CROSS_HOST
+    direction: PC_TO_J6
+    allowed_implementations: [ROS2_DDS_CROSS_HOST, VENDOR_TRANSPORT_ADAPTER]
+    exactly_one_implementation: true
+    resolved: false
+    readiness_when_unresolved: false
+    allowed_logical_flows:
+      - vehicle/state
+      - vehicle/command_ack
+      - vehicle/capabilities
+      - work/state
+      - work/command_ack
+      - work/capabilities
+      - energy/state
+      - diagnostics/raw
+      - /clock
+      - joint_states
+    forbidden_logical_flows:
+      - sensors/camera/image_raw
+      - sensors/camera/camera_info
+      - sensors/lidar/points
+      - sensors/imu/data
+      - sensors/wheel/odometry
+      - sensors/sample_timing
+    truth_payload_forbidden: true
+    derived_algorithm_output_forbidden: true
+
+  p2_pc_to_j6_camera_image:
+    profile: P2
+    kind: PROFILE_SELECTED_CROSS_HOST
+    logical_flow: sensors/camera/image_raw
+    payload_type: sensor_msgs/msg/Image
+    direction: PC_TO_J6
+    allowed_implementations: [ROS2_DDS_CROSS_HOST, VENDOR_TRANSPORT_ADAPTER]
+    exactly_one_implementation: true
+    resolved: false
+    readiness_when_unresolved: false
+    truth_payload_forbidden: true
+    derived_algorithm_output_forbidden: true
+
+  p2_pc_to_j6_camera_info:
+    profile: P2
+    kind: PROFILE_SELECTED_CROSS_HOST
+    logical_flow: sensors/camera/camera_info
+    payload_type: sensor_msgs/msg/CameraInfo
+    direction: PC_TO_J6
+    allowed_implementations: [ROS2_DDS_CROSS_HOST, VENDOR_TRANSPORT_ADAPTER]
+    exactly_one_implementation: true
+    resolved: false
+    readiness_when_unresolved: false
+    truth_payload_forbidden: true
+    derived_algorithm_output_forbidden: true
+
+  p2_pc_to_j6_pointcloud:
+    profile: P2
+    kind: PROFILE_SELECTED_CROSS_HOST
+    logical_flow: sensors/lidar/points
+    payload_type: sensor_msgs/msg/PointCloud2
+    direction: PC_TO_J6
+    allowed_implementations: [ROS2_DDS_CROSS_HOST, VENDOR_TRANSPORT_ADAPTER]
+    exactly_one_implementation: true
+    resolved: false
+    readiness_when_unresolved: false
+    truth_payload_forbidden: true
+    derived_algorithm_output_forbidden: true
+
+  p2_pc_to_j6_imu:
+    profile: P2
+    kind: PROFILE_SELECTED_CROSS_HOST
+    logical_flow: sensors/imu/data
+    payload_type: sensor_msgs/msg/Imu
+    direction: PC_TO_J6
+    allowed_implementations: [ROS2_DDS_CROSS_HOST, VENDOR_TRANSPORT_ADAPTER]
+    exactly_one_implementation: true
+    resolved: false
+    readiness_when_unresolved: false
+    truth_payload_forbidden: true
+    derived_algorithm_output_forbidden: true
+
+  p2_pc_to_j6_odometry:
+    profile: P2
+    kind: PROFILE_SELECTED_CROSS_HOST
+    logical_flow: sensors/wheel/odometry
+    payload_type: nav_msgs/msg/Odometry
+    direction: PC_TO_J6
+    allowed_implementations: [ROS2_DDS_CROSS_HOST, VENDOR_TRANSPORT_ADAPTER]
+    exactly_one_implementation: true
+    resolved: false
+    readiness_when_unresolved: false
+    truth_payload_forbidden: true
+    derived_algorithm_output_forbidden: true
+
+  p2_pc_to_j6_sensor_sample_timing:
+    profile: P2
+    kind: PROFILE_SELECTED_CROSS_HOST
+    logical_flow: sensors/sample_timing
+    payload_type: dg202604_interfaces/msg/SensorSampleTiming
+    direction: PC_TO_J6
+    allowed_implementations: [ROS2_DDS_CROSS_HOST, VENDOR_TRANSPORT_ADAPTER]
+    exactly_one_implementation: true
+    resolved: false
+    readiness_when_unresolved: false
+    truth_payload_forbidden: true
+    derived_algorithm_output_forbidden: true
+
+  p2_j6_to_pc_hil:
+    profile: P2
+    kind: PROFILE_SELECTED_CROSS_HOST
+    direction: J6_TO_PC
+    allowed_implementations: [ROS2_DDS_CROSS_HOST, VENDOR_TRANSPORT_ADAPTER]
+    exactly_one_implementation: true
+    resolved: false
+    readiness_when_unresolved: false
+    allowed_logical_flows:
+      - vehicle/command_authorized
+      - work/cleaning_command_authorized
+      - tf
+      - tf_static
+
+  p2_j6_to_operator_gateway:
+    profile: P2
+    kind: OPTIONAL_GATEWAY_ROUTE
+    direction: J6_TO_OPERATOR
+    allowed_implementations: [ROS2_DDS_CROSS_HOST, APPLICATION_GATEWAY]
+    exactly_one_implementation_when_enabled: true
+    resolved: false
+    motion_critical: false
+
+  p2_operator_gateway_to_j6:
+    profile: P2
+    kind: OPTIONAL_GATEWAY_ROUTE
+    direction: OPERATOR_TO_J6
+    allowed_implementations: [ROS2_DDS_CROSS_HOST, APPLICATION_GATEWAY]
+    exactly_one_implementation_when_enabled: true
+    resolved: false
+    direct_vehicle_control_forbidden: true
+
+  p3_j6_local_dds:
+    profile: P3
+    kind: ROS2_DDS_LOCAL
+    publisher_host: J6
+    consumer_host: J6
+    resolved: true
+
+  p3_operator_gateway_to_j6:
+    profile: P3
+    kind: APPLICATION_GATEWAY
+    direction: OPERATOR_TO_J6
+    resolved: false
+    direct_vehicle_control_forbidden: true
+
+  p3_j6_to_operator_gateway:
+    profile: P3
+    kind: APPLICATION_GATEWAY
+    direction: J6_TO_OPERATOR
+    resolved: false
+    motion_critical: false
+
+endpoint_defaults:
+  kind: topic
+  custom_type_package: dg202604_interfaces
+  profiles_required: [P1, P2, P3]
+  evidence_consumer: evidence_recorder
+  result_code_catalog: result_codes.yaml
+
+endpoints:
+  - id: mission_state
+    implementation_status: IMPLEMENTED_P0
+    name: mission/state
+    type: dg202604_interfaces/msg/MissionState
+    authority_policy: exactly_one
+    authority: mission_supervisor
+    consumers: [operator_gateway, task_executor, evidence_recorder]
+    qos_profile: state_snapshot
+    bindings:
+      P1: {publisher: mission_supervisor_pc, transport: p1_pc_local_dds}
+      P2:
+        publisher: mission_supervisor_j6
+        transport: p2_j6_local_dds
+        additional_routes: [p2_j6_to_operator_gateway]
+      P3:
+        publisher: mission_supervisor_j6
+        transport: p3_j6_local_dds
+        additional_routes: [p3_j6_to_operator_gateway]
+
+  - id: execution_authorization
+    implementation_status: IMPLEMENTED_P0
+    name: mission/execution_authorization
+    type: dg202604_interfaces/msg/ExecutionAuthorization
+    authority_policy: exactly_one
+    authority: mission_supervisor
+    consumers: [task_executor, command_arbiter, safety_gate, work_safety_interlock]
+    qos_profile: execution_authorization_lease
+    motion_permission_lease: true
+    bindings:
+      P1: {publisher: mission_supervisor_pc, transport: p1_pc_local_dds}
+      P2: {publisher: mission_supervisor_j6, transport: p2_j6_local_dds}
+      P3: {publisher: mission_supervisor_j6, transport: p3_j6_local_dds}
+
+  - id: schedule_state
+    implementation_status: DEFERRED_BATCH_2
+    deferred_reason: noncritical_scheduler_state_idl_scheduled_after_p0_core_interfaces
+    target_gate: BEFORE_SCHEDULER_IMPLEMENTATION
+    name: schedule/state
+    type: dg202604_interfaces/msg/ScheduleState
+    authority_policy: exactly_one
+    authority: scheduler
+    consumers: [operator_gateway, evidence_recorder]
+    qos_profile: state_snapshot
+    bindings:
+      P1: {publisher: scheduler_pc, transport: p1_pc_local_dds}
+      P2:
+        publisher: scheduler_j6
+        transport: p2_j6_local_dds
+        additional_routes: [p2_j6_to_operator_gateway]
+      P3:
+        publisher: scheduler_j6
+        transport: p3_j6_local_dds
+        additional_routes: [p3_j6_to_operator_gateway]
+
+  - id: recognized_utterance
+    implementation_status: DEFERRED_BATCH_2
+    deferred_reason: voice_interaction_idl_scheduled_after_p0_core_interfaces
+    target_gate: BEFORE_VOICE_GATEWAY_INTEGRATION
+    name: interaction/recognized_utterance
+    type: dg202604_interfaces/msg/RecognizedUtterance
+    authority_policy: one_per_registered_gateway
+    authority: voice_gateway
+    consumers: [task_compiler, interaction_evaluator]
+    qos_profile: event_stream
+    bindings:
+      P1: {publisher: voice_gateway_pc, transport: p1_pc_local_dds}
+      P2: {publisher: voice_gateway_operator, transport: p2_operator_gateway_to_j6}
+      P3: {publisher: voice_gateway_operator, transport: p3_operator_gateway_to_j6}
+
+  - id: camera_image_raw
+    implementation_status: IMPLEMENTED_P0
+    name: sensors/camera/image_raw
+    type: sensor_msgs/msg/Image
+    authority_policy: exactly_one_for_active_profile
+    authority: profile_camera_sensor_backend
+    consumers: [perception_backend, localization, evidence_recorder]
+    qos_profile: raw_camera_image_stream
+    p2_payload_class: RAW_SENSOR_OBSERVATION
+    ground_truth_payload_forbidden: true
+    registered_stream_id: camera_image_raw
+    sample_timing_correlation_key: [active_transport_session_id, registered_stream_id, payload_header_stamp, payload_header_frame_id]
+    association_cache_window_ms: 200
+    sample_timing_sidecar: sensors/sample_timing
+    bindings:
+      P1: {publisher: gazebo_camera_sensor_pc, transport: p1_pc_local_dds}
+      P2: {publisher: gazebo_camera_sensor_pc, transport: p2_pc_to_j6_camera_image}
+      P3: {publisher: camera_driver_j6, transport: p3_j6_local_dds}
+
+  - id: camera_info
+    implementation_status: IMPLEMENTED_P0
+    name: sensors/camera/camera_info
+    type: sensor_msgs/msg/CameraInfo
+    authority_policy: exactly_one_for_active_profile
+    authority: profile_camera_sensor_backend
+    consumers: [perception_backend, localization, evidence_recorder]
+    qos_profile: raw_camera_info_stream
+    p2_payload_class: RAW_SENSOR_CALIBRATION_OBSERVATION
+    ground_truth_payload_forbidden: true
+    registered_stream_id: camera_info
+    sample_timing_correlation_key: [active_transport_session_id, registered_stream_id, payload_header_stamp, payload_header_frame_id]
+    association_cache_window_ms: 200
+    sample_timing_sidecar: sensors/sample_timing
+    bindings:
+      P1: {publisher: gazebo_camera_sensor_pc, transport: p1_pc_local_dds}
+      P2: {publisher: gazebo_camera_sensor_pc, transport: p2_pc_to_j6_camera_info}
+      P3: {publisher: camera_driver_j6, transport: p3_j6_local_dds}
+
+  - id: lidar_pointcloud_raw
+    implementation_status: IMPLEMENTED_P0
+    name: sensors/lidar/points
+    type: sensor_msgs/msg/PointCloud2
+    authority_policy: exactly_one_for_active_profile
+    authority: profile_lidar_sensor_backend
+    consumers: [mapping, localization, obstacle_fusion, evidence_recorder]
+    qos_profile: raw_pointcloud_stream
+    p2_payload_class: RAW_SENSOR_OBSERVATION
+    ground_truth_payload_forbidden: true
+    registered_stream_id: lidar_pointcloud_raw
+    sample_timing_correlation_key: [active_transport_session_id, registered_stream_id, payload_header_stamp, payload_header_frame_id]
+    association_cache_window_ms: 200
+    sample_timing_sidecar: sensors/sample_timing
+    bindings:
+      P1: {publisher: gazebo_lidar_sensor_pc, transport: p1_pc_local_dds}
+      P2: {publisher: gazebo_lidar_sensor_pc, transport: p2_pc_to_j6_pointcloud}
+      P3: {publisher: lidar_driver_j6, transport: p3_j6_local_dds}
+
+  - id: imu_raw
+    implementation_status: IMPLEMENTED_P0
+    name: sensors/imu/data
+    type: sensor_msgs/msg/Imu
+    authority_policy: exactly_one_for_active_profile
+    authority: profile_imu_sensor_backend
+    consumers: [state_estimator, localization, evidence_recorder]
+    qos_profile: raw_imu_stream
+    p2_payload_class: RAW_SENSOR_OBSERVATION
+    ground_truth_payload_forbidden: true
+    registered_stream_id: imu_raw
+    sample_timing_correlation_key: [active_transport_session_id, registered_stream_id, payload_header_stamp, payload_header_frame_id]
+    association_cache_window_ms: 200
+    sample_timing_sidecar: sensors/sample_timing
+    bindings:
+      P1: {publisher: gazebo_imu_sensor_pc, transport: p1_pc_local_dds}
+      P2: {publisher: gazebo_imu_sensor_pc, transport: p2_pc_to_j6_imu}
+      P3: {publisher: imu_driver_j6, transport: p3_j6_local_dds}
+
+  - id: wheel_odometry_raw
+    implementation_status: IMPLEMENTED_P0
+    name: sensors/wheel/odometry
+    type: nav_msgs/msg/Odometry
+    authority_policy: exactly_one_for_active_profile
+    authority: profile_wheel_odometry_backend
+    consumers: [state_estimator, localization, evidence_recorder]
+    qos_profile: raw_odometry_stream
+    p2_payload_class: RAW_SENSOR_OBSERVATION_NOT_WORLD_TRUTH
+    ground_truth_payload_forbidden: true
+    gazebo_world_pose_fields_forbidden: true
+    registered_stream_id: wheel_odometry_raw
+    sample_timing_correlation_key: [active_transport_session_id, registered_stream_id, payload_header_stamp, payload_header_frame_id]
+    association_cache_window_ms: 200
+    sample_timing_sidecar: sensors/sample_timing
+    bindings:
+      P1: {publisher: gazebo_wheel_odometry_sensor_pc, transport: p1_pc_local_dds}
+      P2: {publisher: gazebo_wheel_odometry_sensor_pc, transport: p2_pc_to_j6_odometry}
+      P3: {publisher: wheel_odometry_driver_j6, transport: p3_j6_local_dds}
+
+  - id: sensor_sample_timing
+    implementation_status: IMPLEMENTED_P0
+    name: sensors/sample_timing
+    type: dg202604_interfaces/msg/SensorSampleTiming
+    authority_policy: one_per_registered_raw_sensor_source
+    authority: profile_sensor_time_adapter
+    consumers: [sensor_wrappers, clock_monitor, evidence_recorder]
+    qos_profile: sensor_sample_timing_stream
+    required_correlation_mode: CORRELATION_REGISTERED_STREAM_HEADER
+    registered_stream_ids: [camera_image_raw, camera_info, lidar_pointcloud_raw, imu_raw, wheel_odometry_raw]
+    correlation_key: [context_channel_session_id, stream_id, source_stamp, source_frame_id]
+    payload_field_equality:
+      context_channel_session_id: active_transport_session_id
+      stream_id: manifest_registered_stream_id
+      source_stamp: payload_header_stamp
+      source_frame_id: payload_header_frame_id
+    association_cache_window_ms: 200
+    association_cache_window_starts_on_first_arrival: true
+    cache_window_must_cover_all_payload_sidecar_lifespans_and_hard_drop_ages: true
+    cache_window_uniqueness_required_per_stream: true
+    sample_sequence_role: SIDECAR_CONTINUITY_AUDIT_ONLY
+    device_sample_id_role: OPTIONAL_SUPPLEMENTAL_AUDIT_ONLY
+    unmatched_duplicate_invalid_or_ambiguous_effect: REJECT_TIMING_AND_SAFETY_CRITICAL_SAMPLE
+    receive_stamp_must_not_replace_source_stamp: true
+    ground_truth_payload_forbidden: true
+    bindings:
+      P1: {publisher: registered_sensor_time_adapters_pc, transport: p1_pc_local_dds}
+      P2: {publisher: registered_sensor_time_adapters_pc, transport: p2_pc_to_j6_sensor_sample_timing}
+      P3: {publisher: registered_sensor_time_adapters_j6, transport: p3_j6_local_dds}
+
+  - id: perception_detections
+    implementation_status: IMPLEMENTED_P0
+    name: perception/detections
+    type: dg202604_interfaces/msg/DetectionObservationArray
+    authority_policy: exactly_one_for_active_profile
+    authority: perception_backend
+    consumers: [target_localizer, perception_evaluator]
+    qos_profile: perception_observation
+    bindings:
+      P1: {publisher: pc_perception_backend, transport: p1_pc_local_dds}
+      P2: {publisher: j6_perception_backend, transport: p2_j6_local_dds}
+      P3: {publisher: j6_perception_backend, transport: p3_j6_local_dds}
+
+  - id: perception_capabilities
+    implementation_status: IMPLEMENTED_P0
+    name: perception/capabilities
+    type: dg202604_interfaces/msg/PerceptionCapabilities
+    authority_policy: exactly_one_for_active_profile
+    authority: perception_backend
+    consumers: [system_manager, target_localizer, perception_evaluator]
+    qos_profile: state_snapshot
+    bindings:
+      P1: {publisher: pc_perception_backend, transport: p1_pc_local_dds}
+      P2: {publisher: j6_perception_backend, transport: p2_j6_local_dds}
+      P3: {publisher: j6_perception_backend, transport: p3_j6_local_dds}
+
+  - id: localized_targets
+    implementation_status: IMPLEMENTED_P0
+    name: perception/localized_targets
+    type: dg202604_interfaces/msg/LocalizedTargetArray
+    authority_policy: exactly_one
+    authority: target_localizer
+    consumers: [semantic_litter_map, target_manager, perception_evaluator]
+    qos_profile: perception_observation
+    bindings:
+      P1: {publisher: target_localizer_pc, transport: p1_pc_local_dds}
+      P2: {publisher: target_localizer_j6, transport: p2_j6_local_dds}
+      P3: {publisher: target_localizer_j6, transport: p3_j6_local_dds}
+
+  - id: semantic_target_state
+    implementation_status: IMPLEMENTED_P0
+    name: semantic_targets/state
+    type: dg202604_interfaces/msg/SemanticTargetStateArray
+    authority_policy: exactly_one
+    authority: semantic_litter_map
+    consumers: [mission_supervisor, planners, operator_gateway, target_evaluator]
+    qos_profile: state_snapshot
+    bindings:
+      P1: {publisher: semantic_litter_map_pc, transport: p1_pc_local_dds}
+      P2: {publisher: semantic_litter_map_j6, transport: p2_j6_local_dds}
+      P3: {publisher: semantic_litter_map_j6, transport: p3_j6_local_dds}
+
+  - id: localization_state
+    implementation_status: IMPLEMENTED_P0
+    name: localization/state
+    type: dg202604_interfaces/msg/LocalizationState
+    authority_policy: exactly_one
+    authority: localization_state_estimator_boundary
+    consumers: [planners, target_localizer, safety_monitor, system_manager, localization_evaluator]
+    qos_profile: localization_safety_state
+    safety_freshness_required: true
+    bindings:
+      P1: {publisher: localization_boundary_pc, transport: p1_pc_local_dds}
+      P2: {publisher: localization_boundary_j6, transport: p2_j6_local_dds}
+      P3: {publisher: localization_boundary_j6, transport: p3_j6_local_dds}
+
+  - id: obstacle_tracks
+    implementation_status: IMPLEMENTED_P0
+    name: environment/obstacles
+    type: dg202604_interfaces/msg/ObstacleTrackArray
+    authority_policy: exactly_one
+    authority: obstacle_fusion_tracker
+    consumers: [local_planner, safety_monitor, safety_evaluator]
+    qos_profile: obstacle_safety_state
+    safety_freshness_required: true
+    bindings:
+      P1: {publisher: obstacle_fusion_tracker_pc, transport: p1_pc_local_dds}
+      P2: {publisher: obstacle_fusion_tracker_j6, transport: p2_j6_local_dds}
+      P3: {publisher: obstacle_fusion_tracker_j6, transport: p3_j6_local_dds}
+
+  - id: hazards
+    implementation_status: IMPLEMENTED_P0
+    name: environment/hazards
+    type: dg202604_interfaces/msg/HazardArray
+    authority_policy: exactly_one
+    authority: condition_boundary_fusion
+    consumers: [planners, safety_monitor, system_manager, mission_supervisor, safety_evaluator]
+    qos_profile: hazard_safety_state
+    safety_freshness_required: true
+    fresh_valid_observation_effect: APPLY_REGISTERED_TYPE_SEVERITY_GEOMETRY_POLICY
+    stale_or_missing_effect: REVOKE_READINESS_AND_SAFETY_PERMIT_AND_STOP
+    payload_degraded_cannot_satisfy_stream_freshness: true
+    bindings:
+      P1: {publisher: condition_boundary_fusion_pc, transport: p1_pc_local_dds}
+      P2: {publisher: condition_boundary_fusion_j6, transport: p2_j6_local_dds}
+      P3: {publisher: condition_boundary_fusion_j6, transport: p3_j6_local_dds}
+
+  - id: map_state
+    implementation_status: IMPLEMENTED_P0
+    name: map/state
+    type: dg202604_interfaces/msg/MapState
+    authority_policy: exactly_one
+    authority: map_manager
+    consumers: [mission_supervisor, localization, planners, operator_gateway]
+    qos_profile: state_snapshot
+    bindings:
+      P1: {publisher: map_manager_pc, transport: p1_pc_local_dds}
+      P2: {publisher: map_manager_j6, transport: p2_j6_local_dds}
+      P3: {publisher: map_manager_j6, transport: p3_j6_local_dds}
+
+  - id: vehicle_command_candidate
+    implementation_status: IMPLEMENTED_P0
+    name: vehicle/command_candidate
+    type: dg202604_interfaces/msg/VehicleCommandCandidate
+    authority_policy: registered_multi_publisher
+    registered_authorities: [trajectory_controller, controlled_teleop, test_source]
+    candidate_source_registry: candidate_sources.yaml
+    reject_unregistered_or_priority_mismatch: true
+    consumers: [command_arbiter]
+    qos_profile: vehicle_command_candidate
+    bindings:
+      P1: {publisher: registered_candidate_sources_pc, transport: p1_pc_local_dds}
+      P2: {publisher: registered_candidate_sources_j6, transport: p2_j6_local_dds}
+      P3: {publisher: registered_candidate_sources_j6, transport: p3_j6_local_dds}
+
+  - id: vehicle_command_selected
+    implementation_status: IMPLEMENTED_P0
+    name: vehicle/command_selected
+    type: dg202604_interfaces/msg/SelectedVehicleCommand
+    authority_policy: exactly_one
+    authority: command_arbiter
+    consumers: [safety_gate, evidence_recorder]
+    qos_profile: vehicle_command_selected
+    bindings:
+      P1: {publisher: command_arbiter_pc, transport: p1_pc_local_dds}
+      P2: {publisher: command_arbiter_j6, transport: p2_j6_local_dds}
+      P3: {publisher: command_arbiter_j6, transport: p3_j6_local_dds}
+
+  - id: safety_permit
+    implementation_status: IMPLEMENTED_P0
+    name: safety/permit
+    type: dg202604_interfaces/msg/SafetyPermit
+    authority_policy: exactly_one
+    authority: safety_monitor
+    consumers: [safety_gate, work_safety_interlock, evidence_recorder]
+    qos_profile: safety_permit_lease
+    motion_permission_lease: true
+    bindings:
+      P1: {publisher: safety_monitor_pc, transport: p1_pc_local_dds}
+      P2: {publisher: safety_monitor_j6, transport: p2_j6_local_dds}
+      P3: {publisher: safety_monitor_j6, transport: p3_j6_local_dds}
+
+  - id: safety_state
+    implementation_status: IMPLEMENTED_P0
+    name: safety/state
+    type: dg202604_interfaces/msg/SafetyState
+    authority_policy: exactly_one
+    authority: safety_monitor
+    consumers: [mission_supervisor, operator_gateway, system_manager]
+    qos_profile: state_snapshot
+    explicitly_not_a_motion_permission: true
+    bindings:
+      P1: {publisher: safety_monitor_pc, transport: p1_pc_local_dds}
+      P2:
+        publisher: safety_monitor_j6
+        transport: p2_j6_local_dds
+        additional_routes: [p2_j6_to_operator_gateway]
+      P3:
+        publisher: safety_monitor_j6
+        transport: p3_j6_local_dds
+        additional_routes: [p3_j6_to_operator_gateway]
+
+  - id: vehicle_command_authorized
+    implementation_status: IMPLEMENTED_P0
+    name: vehicle/command_authorized
+    type: dg202604_interfaces/msg/AuthorizedVehicleCommand
+    authority_policy: exactly_one
+    authority: safety_gate
+    consumers: [vehicle_backend]
+    qos_profile: vehicle_command_authorized
+    sole_formal_software_motion_entry: true
+    bindings:
+      P1: {publisher: safety_gate_pc, transport: p1_pc_local_dds, consumer: sim_vehicle_backend_pc}
+      P2: {publisher: safety_gate_j6, transport: p2_j6_to_pc_hil, consumer: sim_vehicle_backend_pc}
+      P3: {publisher: safety_gate_j6, transport: p3_j6_local_dds, consumer: real_vehicle_backend_j6}
+
+  - id: vehicle_state
+    implementation_status: IMPLEMENTED_P0
+    name: vehicle/state
+    type: dg202604_interfaces/msg/VehicleState
+    authority_policy: exactly_one_for_active_profile
+    authority: vehicle_backend
+    consumers: [state_estimator, trajectory_controller, safety_monitor, mission_supervisor, operator_gateway]
+    qos_profile: vehicle_state_control
+    bindings:
+      P1: {publisher: sim_vehicle_backend_pc, transport: p1_pc_local_dds}
+      P2: {publisher: sim_vehicle_backend_pc, transport: p2_pc_to_j6_hil}
+      P3: {publisher: real_vehicle_backend_j6, transport: p3_j6_local_dds}
+
+  - id: vehicle_command_ack
+    implementation_status: IMPLEMENTED_P0
+    name: vehicle/command_ack
+    type: dg202604_interfaces/msg/VehicleCommandAck
+    authority_policy: exactly_one_for_active_profile
+    authority: vehicle_backend
+    consumers: [safety_gate, trajectory_controller, evidence_recorder]
+    qos_profile: event_stream
+    bindings:
+      P1: {publisher: sim_vehicle_backend_pc, transport: p1_pc_local_dds}
+      P2: {publisher: sim_vehicle_backend_pc, transport: p2_pc_to_j6_hil}
+      P3: {publisher: real_vehicle_backend_j6, transport: p3_j6_local_dds}
+
+  - id: vehicle_capabilities
+    implementation_status: IMPLEMENTED_P0
+    name: vehicle/capabilities
+    type: dg202604_interfaces/msg/VehicleCapabilities
+    authority_policy: exactly_one_for_active_profile
+    authority: vehicle_backend
+    consumers: [system_manager, planners, trajectory_controller, safety_monitor]
+    qos_profile: state_snapshot
+    bindings:
+      P1: {publisher: sim_vehicle_backend_pc, transport: p1_pc_local_dds}
+      P2: {publisher: sim_vehicle_backend_pc, transport: p2_pc_to_j6_hil}
+      P3: {publisher: real_vehicle_backend_j6, transport: p3_j6_local_dds}
+
+  - id: cleaning_command_candidate
+    implementation_status: IMPLEMENTED_P0
+    name: work/cleaning_command_candidate
+    type: dg202604_interfaces/msg/CleaningCommandCandidate
+    authority_policy: exactly_one
+    authority: work_device_coordinator
+    consumers: [work_safety_interlock]
+    qos_profile: work_command_candidate
+    bindings:
+      P1: {publisher: work_device_coordinator_pc, transport: p1_pc_local_dds}
+      P2: {publisher: work_device_coordinator_j6, transport: p2_j6_local_dds}
+      P3: {publisher: work_device_coordinator_j6, transport: p3_j6_local_dds}
+
+  - id: cleaning_command_authorized
+    implementation_status: IMPLEMENTED_P0
+    name: work/cleaning_command_authorized
+    type: dg202604_interfaces/msg/AuthorizedCleaningCommand
+    authority_policy: exactly_one
+    authority: work_safety_interlock
+    consumers: [work_device_backend]
+    qos_profile: work_command_authorized
+    sole_formal_software_work_entry: true
+    bindings:
+      P1: {publisher: work_safety_interlock_pc, transport: p1_pc_local_dds, consumer: sim_work_backend_pc}
+      P2: {publisher: work_safety_interlock_j6, transport: p2_j6_to_pc_hil, consumer: sim_work_backend_pc}
+      P3: {publisher: work_safety_interlock_j6, transport: p3_j6_local_dds, consumer: real_work_backend_j6}
+
+  - id: work_state
+    implementation_status: IMPLEMENTED_P0
+    name: work/state
+    type: dg202604_interfaces/msg/WorkDeviceState
+    authority_policy: exactly_one_for_active_profile
+    authority: work_device_backend
+    consumers: [mission_supervisor, safety_monitor, operator_gateway]
+    qos_profile: state_stream
+    bindings:
+      P1: {publisher: sim_work_backend_pc, transport: p1_pc_local_dds}
+      P2: {publisher: sim_work_backend_pc, transport: p2_pc_to_j6_hil}
+      P3: {publisher: real_work_backend_j6, transport: p3_j6_local_dds}
+
+  - id: work_command_ack
+    implementation_status: IMPLEMENTED_P0
+    name: work/command_ack
+    type: dg202604_interfaces/msg/WorkCommandAck
+    authority_policy: exactly_one_for_active_profile
+    authority: work_device_backend
+    consumers: [work_device_coordinator, evidence_recorder]
+    qos_profile: event_stream
+    bindings:
+      P1: {publisher: sim_work_backend_pc, transport: p1_pc_local_dds}
+      P2: {publisher: sim_work_backend_pc, transport: p2_pc_to_j6_hil}
+      P3: {publisher: real_work_backend_j6, transport: p3_j6_local_dds}
+
+  - id: work_capabilities
+    implementation_status: IMPLEMENTED_P0
+    name: work/capabilities
+    type: dg202604_interfaces/msg/WorkDeviceCapabilities
+    authority_policy: exactly_one_for_active_profile
+    authority: work_device_backend
+    consumers: [system_manager, mission_supervisor, work_device_coordinator]
+    qos_profile: state_snapshot
+    bindings:
+      P1: {publisher: sim_work_backend_pc, transport: p1_pc_local_dds}
+      P2: {publisher: sim_work_backend_pc, transport: p2_pc_to_j6_hil}
+      P3: {publisher: real_work_backend_j6, transport: p3_j6_local_dds}
+
+  - id: cleaning_verification
+    implementation_status: IMPLEMENTED_P0
+    name: work/cleaning_verification
+    type: dg202604_interfaces/msg/CleaningVerification
+    authority_policy: exactly_one
+    authority: result_verifier
+    consumers: [target_task_executor, semantic_litter_map, cleaning_evaluator]
+    qos_profile: event_stream
+    bindings:
+      P1: {publisher: result_verifier_pc, transport: p1_pc_local_dds}
+      P2: {publisher: result_verifier_j6, transport: p2_j6_local_dds}
+      P3: {publisher: result_verifier_j6, transport: p3_j6_local_dds}
+
+  - id: energy_state
+    implementation_status: IMPLEMENTED_P0
+    name: energy/state
+    type: sensor_msgs/msg/BatteryState
+    authority_policy: exactly_one_for_active_profile
+    authority: energy_backend
+    consumers: [system_manager, mission_supervisor, operator_gateway]
+    qos_profile: state_stream
+    standard_type_preferred: true
+    custom_detail_topic_required_if_incomplete: true
+    bindings:
+      P1: {publisher: sim_energy_backend_pc, transport: p1_pc_local_dds}
+      P2: {publisher: sim_energy_backend_pc, transport: p2_pc_to_j6_hil}
+      P3: {publisher: real_energy_backend_j6, transport: p3_j6_local_dds}
+
+  - id: system_readiness
+    implementation_status: IMPLEMENTED_P0
+    name: system/readiness
+    type: dg202604_interfaces/msg/SystemReadiness
+    authority_policy: exactly_one
+    authority: system_manager
+    consumers: [mission_supervisor, safety_gate, work_safety_interlock, operator_gateway]
+    qos_profile: system_readiness_lease
+    motion_permission_lease: true
+    bindings:
+      P1: {publisher: system_manager_pc, transport: p1_pc_local_dds}
+      P2: {publisher: system_manager_j6, transport: p2_j6_local_dds}
+      P3: {publisher: system_manager_j6, transport: p3_j6_local_dds}
+
+  - id: transport_session_state
+    implementation_status: IMPLEMENTED_P0
+    name: transport/session_state
+    type: dg202604_interfaces/msg/TransportSessionState
+    authority_policy: exactly_one_for_active_profile
+    authority: session_manager
+    consumers: [sensor_wrappers, clock_monitor, system_manager, safety_monitor, evidence_recorder]
+    qos_profile: transport_session_lease
+    active_session_source_for_sensor_correlation: true
+    sidecar_may_self_authorize_session: false
+    bindings:
+      P1:
+        publisher: session_manager_pc
+        transport: p1_pc_local_dds
+        required: true
+        session_origin: LOCAL_DDS_RUN_SESSION
+      P2:
+        publisher: session_manager_j6
+        transport: p2_j6_local_dds
+        additional_routes: [p2_peer_session_bootstrap]
+        required: true
+        session_origin: VERIFIED_HIL_PEER_SESSION_HANDSHAKE
+        pc_sidecar_publish_requires_confirmed_state: true
+      P3:
+        publisher: session_manager_j6
+        transport: p3_j6_local_dds
+        required: true
+        session_origin: LOCAL_DDS_OR_VERIFIED_DEVICE_PEER_SESSION_HANDSHAKE
+
+  - id: clock_status
+    implementation_status: IMPLEMENTED_P0
+    name: system/clock_status
+    type: dg202604_interfaces/msg/ClockStatus
+    authority_policy: exactly_one
+    authority: clock_monitor
+    consumers: [system_manager, safety_monitor, evidence_recorder]
+    qos_profile: clock_status_lease
+    safety_freshness_required: true
+    active_session_source_for_validation: transport/session_state
+    context_must_match_current_run_and_channel_session: true
+    stale_or_missing_effect: REVOKE_READINESS_AND_CONTROL_SESSION
+    bindings:
+      P1: {publisher: clock_monitor_pc, transport: p1_pc_local_dds}
+      P2: {publisher: clock_monitor_j6, transport: p2_j6_local_dds}
+      P3: {publisher: clock_monitor_j6, transport: p3_j6_local_dds}
+
+  - id: diagnostics_state
+    implementation_status: DEFERRED_BATCH_2
+    deferred_reason: aggregate_diagnostics_idl_scheduled_after_p0_core_interfaces
+    target_gate: BEFORE_DIAGNOSTICS_AGGREGATOR_IMPLEMENTATION
+    name: diagnostics/state
+    type: dg202604_interfaces/msg/DiagnosticStateArray
+    authority_policy: exactly_one_aggregator
+    authority: diagnostics_aggregator
+    consumers: [system_manager, operator_gateway, evidence_recorder]
+    qos_profile: state_stream
+    bindings:
+      P1: {publisher: diagnostics_aggregator_pc, transport: p1_pc_local_dds}
+      P2:
+        publisher: diagnostics_aggregator_j6
+        transport: p2_j6_local_dds
+        additional_routes: [p2_j6_to_operator_gateway]
+      P3:
+        publisher: diagnostics_aggregator_j6
+        transport: p3_j6_local_dds
+        additional_routes: [p3_j6_to_operator_gateway]
+
+  - id: diagnostics_raw
+    implementation_status: IMPLEMENTED_P0
+    name: diagnostics/raw
+    type: diagnostic_msgs/msg/DiagnosticArray
+    authority_policy: registered_multi_publisher
+    registered_authorities: [managed_nodes, backend_wrappers, graph_auditor, fault_injection_harness]
+    consumers: [evidence_recorder, diagnostics_aggregator]
+    qos_profile: diagnostic_stream
+    semantic_scope: P0_INFRASTRUCTURE_HEALTH_AND_AUDIT
+    may_replace_domain_diagnostic_state: false
+    source_fault_ownership_must_be_preserved: true
+    bindings:
+      P1: {publisher: registered_diagnostic_sources_pc, transport: p1_pc_local_dds}
+      P2:
+        publisher: registered_diagnostic_sources_pc_and_j6
+        transport: p2_j6_local_dds
+        additional_routes: [p2_pc_to_j6_hil]
+      P3: {publisher: registered_diagnostic_sources_j6, transport: p3_j6_local_dds}
+
+  - id: tf_dynamic
+    implementation_status: IMPLEMENTED_P0
+    name: tf
+    type: tf2_msgs/msg/TFMessage
+    authority_policy: per_edge_from_tf_authority_manifest
+    authority_manifest: tf_authority.yaml
+    consumers: [localization, planners, target_localizer, safety_monitor, evaluator]
+    qos_profile: tf_dynamic_standard
+    bindings:
+      P1: {publisher: registered_tf_edge_publishers_pc, transport: p1_pc_local_dds}
+      P2:
+        publisher: registered_tf_edge_publishers_j6
+        transport: p2_j6_local_dds
+        additional_routes: [p2_j6_to_pc_hil]
+      P3: {publisher: registered_tf_edge_publishers_j6, transport: p3_j6_local_dds}
+
+  - id: tf_static
+    implementation_status: IMPLEMENTED_P0
+    name: tf_static
+    type: tf2_msgs/msg/TFMessage
+    authority_policy: per_edge_from_tf_authority_manifest
+    authority_manifest: tf_authority.yaml
+    consumers: [localization, planners, target_localizer, safety_monitor, evaluator]
+    qos_profile: tf_static_standard
+    bindings:
+      P1: {publisher: robot_state_publisher_pc, transport: p1_pc_local_dds}
+      P2:
+        publisher: robot_state_publisher_j6
+        transport: p2_j6_local_dds
+        additional_routes: [p2_j6_to_pc_hil]
+      P3: {publisher: robot_state_publisher_j6, transport: p3_j6_local_dds}
+
+  - id: clock
+    implementation_status: IMPLEMENTED_P0
+    name: /clock
+    type: rosgraph_msgs/msg/Clock
+    authority_policy: from_tf_authority_clock_profiles
+    authority_manifest: tf_authority.yaml
+    consumers: [all_business_nodes_in_P1_and_P2]
+    qos_profile: clock_standard
+    bindings:
+      P1: {publisher: gazebo_sim_clock_pc, transport: p1_pc_local_dds, required: true}
+      P2: {publisher: gazebo_sim_clock_pc, transport: p2_pc_to_j6_hil, required: true}
+      P3: {publisher: none, transport: p3_j6_local_dds, required: false, forbidden: true}
+
+rpc_endpoint_defaults:
+  custom_type_package: dg202604_interfaces
+  profiles_required: [P1, P2, P3]
+  idempotency_required: true
+  result_code_catalog: result_codes.yaml
+
+rpc_endpoints:
+  - id: establish_transport_session
+    implementation_status: IMPLEMENTED_P0
+    name: transport/session/establish
+    kind: service
+    type: dg202604_interfaces/srv/EstablishTransportSession
+    server_authority: session_manager
+    clients: [profile_session_peer]
+    qos_profile: service_default
+    bootstrap_control_plane: true
+    server_mints_channel_session_id: true
+    accepted_response_does_not_imply_motion_readiness: true
+    ready_requires_confirm_and_manifest_startup_proof_first_messages: true
+    client_nonce_nonzero_and_unique_per_requester_boot_epoch: true
+    max_pending_sessions_per_requester_boot: 1
+    confirm_matches_pending_request_except_phase_request_id_and_confirmed_uuid: true
+    pending_ttl_source: MIN_REQUEST_MAX_TRANSPORT_AGE_AND_SERVER_STEADY_CAP
+    pending_ttl_uses_steady_clock: true
+    new_request_atomically_closes_prior_pending: true
+    expired_replaced_or_mismatched_confirm_effect: CLOSED_SESSION_MISMATCH
+    bindings:
+      P1:
+        server: session_manager_pc
+        client_routes: [p1_pc_local_dds]
+        response_routes: [p1_pc_local_dds]
+        required: false
+      P2:
+        server: session_manager_j6
+        client_routes: [p2_peer_session_bootstrap]
+        response_routes: [p2_peer_session_bootstrap]
+        required: true
+      P3:
+        server: session_manager_j6
+        client_routes: [p3_j6_local_dds]
+        response_routes: [p3_j6_local_dds]
+        required_when: external_device_transport_selected
+
+  - id: mission_control
+    implementation_status: IMPLEMENTED_P0
+    name: mission/control
+    kind: service
+    type: dg202604_interfaces/srv/MissionControl
+    server_authority: mission_supervisor
+    clients: [operator_gateway, voice_gateway, scheduler]
+    qos_profile: service_default
+    bindings:
+      P1: {server: mission_supervisor_pc, client_routes: [p1_pc_local_dds]}
+      P2:
+        server: mission_supervisor_j6
+        client_routes: [p2_j6_local_dds, p2_operator_gateway_to_j6]
+        response_routes: [p2_j6_local_dds, p2_j6_to_operator_gateway]
+      P3:
+        server: mission_supervisor_j6
+        client_routes: [p3_j6_local_dds, p3_operator_gateway_to_j6]
+        response_routes: [p3_j6_local_dds, p3_j6_to_operator_gateway]
+
+  - id: reset_safety
+    implementation_status: IMPLEMENTED_P0
+    name: safety/reset
+    kind: service
+    type: dg202604_interfaces/srv/ResetSafety
+    server_authority: safety_monitor
+    clients: [authorized_operator_gateway, maintenance_gateway]
+    qos_profile: service_default
+    bindings:
+      P1: {server: safety_monitor_pc, client_routes: [p1_pc_local_dds]}
+      P2:
+        server: safety_monitor_j6
+        client_routes: [p2_operator_gateway_to_j6]
+        response_routes: [p2_j6_to_operator_gateway]
+      P3:
+        server: safety_monitor_j6
+        client_routes: [p3_operator_gateway_to_j6]
+        response_routes: [p3_j6_to_operator_gateway]
+
+  - id: update_semantic_target_state
+    implementation_status: IMPLEMENTED_P0
+    name: semantic_targets/update
+    kind: service
+    type: dg202604_interfaces/srv/UpdateSemanticTargetState
+    server_authority: semantic_litter_map
+    clients: [mission_supervisor, target_task_executor, result_verifier]
+    qos_profile: service_default
+    bindings:
+      P1: {server: semantic_litter_map_pc, client_routes: [p1_pc_local_dds]}
+      P2: {server: semantic_litter_map_j6, client_routes: [p2_j6_local_dds]}
+      P3: {server: semantic_litter_map_j6, client_routes: [p3_j6_local_dds]}
+
+  - id: execute_mission
+    implementation_status: IMPLEMENTED_P0
+    name: mission/execute
+    kind: action
+    type: dg202604_interfaces/action/ExecuteMission
+    server_authority: task_executor
+    clients: [mission_supervisor]
+    qos_profile: action_default
+    bindings:
+      P1: {server: task_executor_pc, client_routes: [p1_pc_local_dds]}
+      P2: {server: task_executor_j6, client_routes: [p2_j6_local_dds]}
+      P3: {server: task_executor_j6, client_routes: [p3_j6_local_dds]}
+
+  - id: prepare_mission
+    implementation_status: DEFERRED_BATCH_2
+    deferred_reason: typed_task_compiler_action_idl_scheduled_after_p0_core_interfaces
+    target_gate: BEFORE_TASK_COMPILER_IMPLEMENTATION
+    name: mission/prepare
+    kind: action
+    type: dg202604_interfaces/action/PrepareMission
+    server_authority: task_compiler_validator
+    clients: [operator_gateway, voice_gateway]
+    qos_profile: action_default
+    bindings:
+      P1: {server: task_compiler_validator_pc, client_routes: [p1_pc_local_dds]}
+      P2:
+        server: task_compiler_validator_j6
+        client_routes: [p2_operator_gateway_to_j6]
+        response_routes: [p2_j6_to_operator_gateway]
+      P3:
+        server: task_compiler_validator_j6
+        client_routes: [p3_operator_gateway_to_j6]
+        response_routes: [p3_j6_to_operator_gateway]
+
+  - id: get_mission_plan
+    implementation_status: DEFERRED_BATCH_2
+    deferred_reason: immutable_plan_store_service_idl_scheduled_after_p0_core_interfaces
+    target_gate: BEFORE_PLAN_STORE_IMPLEMENTATION
+    name: mission/plan/get
+    kind: service
+    type: dg202604_interfaces/srv/GetMissionPlan
+    server_authority: immutable_plan_store
+    clients: [mission_supervisor, task_executor, evidence_recorder]
+    qos_profile: service_default
+    bindings:
+      P1: {server: immutable_plan_store_pc, client_routes: [p1_pc_local_dds]}
+      P2: {server: immutable_plan_store_j6, client_routes: [p2_j6_local_dds]}
+      P3: {server: immutable_plan_store_j6, client_routes: [p3_j6_local_dds]}
+
+  - id: manage_schedule
+    implementation_status: DEFERRED_BATCH_2
+    deferred_reason: scheduler_service_idl_scheduled_after_p0_core_interfaces
+    target_gate: BEFORE_SCHEDULER_IMPLEMENTATION
+    name: schedule/manage
+    kind: service
+    type: dg202604_interfaces/srv/ManageSchedule
+    server_authority: scheduler
+    clients: [operator_gateway]
+    qos_profile: service_default
+    bindings:
+      P1: {server: scheduler_pc, client_routes: [p1_pc_local_dds]}
+      P2:
+        server: scheduler_j6
+        client_routes: [p2_operator_gateway_to_j6]
+        response_routes: [p2_j6_to_operator_gateway]
+      P3:
+        server: scheduler_j6
+        client_routes: [p3_operator_gateway_to_j6]
+        response_routes: [p3_j6_to_operator_gateway]
+
+  - id: build_map
+    implementation_status: DEFERRED_BATCH_2
+    deferred_reason: map_build_action_idl_scheduled_after_p0_core_interfaces
+    target_gate: BEFORE_MAPPING_EXECUTOR_IMPLEMENTATION
+    name: map/build
+    kind: action
+    type: dg202604_interfaces/action/BuildMap
+    server_authority: mapping_executor
+    clients: [task_executor, authorized_operator_gateway]
+    qos_profile: action_default
+    bindings:
+      P1: {server: mapping_executor_pc, client_routes: [p1_pc_local_dds]}
+      P2:
+        server: mapping_executor_j6
+        client_routes: [p2_j6_local_dds, p2_operator_gateway_to_j6]
+        response_routes: [p2_j6_local_dds, p2_j6_to_operator_gateway]
+      P3:
+        server: mapping_executor_j6
+        client_routes: [p3_j6_local_dds, p3_operator_gateway_to_j6]
+        response_routes: [p3_j6_local_dds, p3_j6_to_operator_gateway]
+
+  - id: manage_map
+    implementation_status: DEFERRED_BATCH_2
+    deferred_reason: map_management_service_idl_scheduled_after_p0_core_interfaces
+    target_gate: BEFORE_MAP_MANAGER_IMPLEMENTATION
+    name: map/manage
+    kind: service
+    type: dg202604_interfaces/srv/ManageMap
+    server_authority: map_manager
+    clients: [mission_supervisor, operator_gateway, deployment_tool]
+    qos_profile: service_default
+    bindings:
+      P1: {server: map_manager_pc, client_routes: [p1_pc_local_dds]}
+      P2:
+        server: map_manager_j6
+        client_routes: [p2_j6_local_dds, p2_operator_gateway_to_j6]
+        response_routes: [p2_j6_local_dds, p2_j6_to_operator_gateway]
+      P3:
+        server: map_manager_j6
+        client_routes: [p3_j6_local_dds, p3_operator_gateway_to_j6]
+        response_routes: [p3_j6_local_dds, p3_j6_to_operator_gateway]
+
+  - id: navigate_to_pose
+    implementation_status: DEFERRED_BATCH_2
+    deferred_reason: navigation_domain_action_idl_scheduled_after_p0_core_interfaces
+    target_gate: BEFORE_NAVIGATION_EXECUTOR_IMPLEMENTATION
+    name: task/navigate_to_pose
+    kind: action
+    type: dg202604_interfaces/action/NavigateToPose
+    server_authority: navigation_executor
+    clients: [task_executor]
+    qos_profile: action_default
+    bindings:
+      P1: {server: navigation_executor_pc, client_routes: [p1_pc_local_dds]}
+      P2: {server: navigation_executor_j6, client_routes: [p2_j6_local_dds]}
+      P3: {server: navigation_executor_j6, client_routes: [p3_j6_local_dds]}
+
+  - id: execute_coverage
+    implementation_status: DEFERRED_BATCH_2
+    deferred_reason: coverage_domain_action_idl_scheduled_after_p0_core_interfaces
+    target_gate: BEFORE_COVERAGE_EXECUTOR_IMPLEMENTATION
+    name: task/execute_coverage
+    kind: action
+    type: dg202604_interfaces/action/ExecuteCoverage
+    server_authority: coverage_executor
+    clients: [task_executor]
+    qos_profile: action_default
+    bindings:
+      P1: {server: coverage_executor_pc, client_routes: [p1_pc_local_dds]}
+      P2: {server: coverage_executor_j6, client_routes: [p2_j6_local_dds]}
+      P3: {server: coverage_executor_j6, client_routes: [p3_j6_local_dds]}
+
+  - id: clean_target
+    implementation_status: DEFERRED_BATCH_2
+    deferred_reason: target_cleaning_domain_action_idl_scheduled_after_p0_core_interfaces
+    target_gate: BEFORE_TARGET_TASK_EXECUTOR_IMPLEMENTATION
+    name: task/clean_target
+    kind: action
+    type: dg202604_interfaces/action/CleanTarget
+    server_authority: target_task_executor
+    clients: [task_executor]
+    qos_profile: action_default
+    bindings:
+      P1: {server: target_task_executor_pc, client_routes: [p1_pc_local_dds]}
+      P2: {server: target_task_executor_j6, client_routes: [p2_j6_local_dds]}
+      P3: {server: target_task_executor_j6, client_routes: [p3_j6_local_dds]}
+
+hard_invariants:
+  all_implemented_custom_types_use_package: dg202604_interfaces
+  all_rpc_qos_profiles_resolve: true
+  implemented_rpc_types_must_exist: true
+  deferred_rpc_types_require_reason_and_gate: true
+  candidate_source_registry_resolves: true
+  result_code_catalog_resolves: true
+  p2_raw_sensor_endpoints:
+    - camera_image_raw
+    - camera_info
+    - lidar_pointcloud_raw
+    - imu_raw
+    - wheel_odometry_raw
+    - sensor_sample_timing
+  p2_pc_to_j6_business_input_allowlist:
+    - sensors/camera/image_raw
+    - sensors/camera/camera_info
+    - sensors/lidar/points
+    - sensors/imu/data
+    - sensors/wheel/odometry
+    - sensors/sample_timing
+    - vehicle/state
+    - vehicle/command_ack
+    - vehicle/capabilities
+    - work/state
+    - work/command_ack
+    - work/capabilities
+    - energy/state
+    - diagnostics/raw
+    - /clock
+    - joint_states
+  p2_pc_to_j6_derived_algorithm_outputs_forbidden: true
+  p2_pc_to_j6_ground_truth_forbidden: true
+  standard_sensor_payload_requires_correlated_sample_timing: true
+  standard_sensor_timing_correlation_mode: CORRELATION_REGISTERED_STREAM_HEADER
+  standard_sensor_timing_key_fields: [active_transport_session_id, registered_stream_id, payload_header_stamp, payload_header_frame_id]
+  standard_sensor_timing_sidecar_key_fields: [context_channel_session_id, stream_id, source_stamp, source_frame_id]
+  standard_sensor_timing_active_session_must_match_sidecar_context: true
+  standard_sensor_timing_sidecar_fields_equal_payload_key: true
+  standard_sensor_timing_key_unique_within_cache_window: true
+  standard_sensor_timing_association_cache_window_ms: 200
+  standard_sensor_timing_cache_window_covers_all_lifespans_and_hard_drop_ages: true
+  standard_sensor_timing_cache_presence_never_extends_sample_age: true
+  standard_sensor_timing_age_checked_on_arrival_pairing_and_consumption: true
+  duplicate_missing_invalid_or_ambiguous_timing_rejected: true
+  sample_sequence_is_sidecar_audit_only: true
+  device_sample_id_cannot_be_sole_standard_payload_key: true
+  active_sensor_session_authority: session_manager
+  active_sensor_session_state_required_in_all_profiles: true
+  timing_sidecar_cannot_self_authorize_session: true
+  p2_session_bootstrap_is_transport_agnostic_and_atomic: true
+  p2_session_bootstrap_is_only_pre_session_cross_host_flow: true
+  p2_session_uuid_minted_only_by_j6_session_manager: true
+  p2_pc_sidecars_require_confirmed_authoritative_session_state: true
+  session_acceptance_does_not_imply_motion_readiness: true
+  session_ready_requires_peer_confirm_and_manifest_startup_proof_first_messages: true
+  pre_ready_session_proof_packets_never_reach_business_consumers: true
+  startup_proof_ingress_set_is_manifest_registered_and_hashed: true
+  hazard_fresh_observation_and_stream_health_are_distinct: true
+  hazard_stale_or_missing_effect: REVOKE_READINESS_AND_SAFETY_PERMIT_AND_STOP
+  hazard_payload_degraded_cannot_satisfy_stream_freshness: true
+  diagnostics_raw_supports_p1_04_without_domain_aggregate: true
+  motion_permission_topics:
+    - mission/execution_authorization
+    - safety/permit
+    - system/readiness
+  sole_vehicle_execution_topic: vehicle/command_authorized
+  sole_work_execution_topic: work/cleaning_command_authorized
+  snapshot_topics_must_not_authorize_motion: true
+  p2_each_cross_host_flow_selects_exactly_one_transport: true
+  runtime_profile_switch_forbidden: true
+  transport_switch_requires_stop_work_off_and_new_session: true

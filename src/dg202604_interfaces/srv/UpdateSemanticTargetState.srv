@@ -1,0 +1,14 @@
+dg202604_interfaces/RequestContext request
+unique_identifier_msgs/UUID target_id
+uint64 expected_target_revision
+uint8 requested_state
+bool has_mission_id
+unique_identifier_msgs/UUID mission_id
+bool has_task_id
+unique_identifier_msgs/UUID task_id
+dg202604_interfaces/EvidenceRef[<=8] evidence_refs
+string<=256 reason
+---
+bool accepted
+dg202604_interfaces/SemanticTargetState current_state
+dg202604_interfaces/ResultStatus status

@@ -1,0 +1,4 @@
+builtin_interfaces/Time generated_stamp
+builtin_interfaces/Duration max_transport_age
+builtin_interfaces/Duration valid_for
+dg202604_interfaces/TimeQuality time_quality

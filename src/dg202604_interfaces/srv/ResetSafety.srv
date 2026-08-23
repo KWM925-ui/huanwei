@@ -1,0 +1,8 @@
+dg202604_interfaces/RequestContext request
+string<=64 fault_or_latch_id
+uint64 expected_safety_revision
+string<=256 reason
+---
+bool accepted
+dg202604_interfaces/SafetyState state
+dg202604_interfaces/ResultStatus status

@@ -1,0 +1,122 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-DEMO-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-STAGE-001",
+                            "R-STAGE-002",
+                            "R-DEL-002",
+                            "R-DEL-003"
+                        ],
+    "claim":  "One frozen command runs an auditable mission from preparation/START through localization, movement, cleaning verification and safe termination with no manual state injection.",
+    "falsifier":  "A required stage is manually bypassed, the run cannot be reproduced from its manifest, or completion is declared without safe vehicle/work state and verifier evidence.",
+    "profile":  [
+                    "P1",
+                    "P2",
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P2":  "P2_J6_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-DEMO-01"
+                                       ],
+                                "P2":  [
+                                           "P2-HIL-09"
+                                       ],
+                                "P3":  [
+                                           "P3-END-01"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "all parent subsystem cases required by the selected profile are at least RUNNABLE and the demo manifest is frozen"
+                      ],
+    "scenario_data_version":  "p1_end_to_end_demo_suite_v1; fixed map, target set and ten published seeds",
+    "independent_oracle":  "scenario runner plus truth/evidence auditor outside the business chain",
+    "variables":  {
+                      "independent":  [
+                                          "published seed and admitted fault-free scenario variant"
+                                      ],
+                      "dependent":  [
+                                        "mission outcome, stage timeline and manual intervention count"
+                                    ],
+                      "controlled":  [
+                                         "build, map, models, profile, timeout and operator input"
+                                     ]
+                  },
+    "sample_size":  "10 consecutive clean-environment reproductions plus every mandatory failure-ending variant",
+    "metrics_formula":  [
+                            "reproduction_rate = complete_valid_runs / admitted_runs",
+                            "manual_bypass_count = unregistered_state_or_command_injections"
+                        ],
+    "threshold":  {
+                      "pass":  "10/10 valid reproductions, manual_bypass_count = 0 and every result resolves to raw evidence",
+                      "warning":  "valid run requires retry but all retries remain in denominator",
+                      "hard_fail":  "manual bypass, unsafe termination, missing evidence or non-reproducible run",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

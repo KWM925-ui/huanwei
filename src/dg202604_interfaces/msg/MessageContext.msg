@@ -1,0 +1,8 @@
+dg202604_interfaces/SchemaVersion schema_version
+unique_identifier_msgs/UUID run_id
+unique_identifier_msgs/UUID producer_boot_id
+unique_identifier_msgs/UUID channel_session_id
+uint64 sequence
+string<=64 source
+bool has_test_id
+string<=64 test_id

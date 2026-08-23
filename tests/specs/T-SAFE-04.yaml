@@ -1,0 +1,132 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-SAFE-04",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-SAFE-005"
+                        ],
+    "claim":  "For every valid hazard/fault trial, Authorized STOP is issued by 270 ms and physical deceleration begins by 500 ms; no trial exceeds 1 s.",
+    "falsifier":  "Any trial exceeds an internal gate, any valid trial is omitted, command time is reported as vehicle response, or any t5-t0 exceeds 1 s.",
+    "profile":  [
+                    "P1",
+                    "P2",
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P2":  "P2_J6_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-WD-01",
+                                           "P1-WD-02",
+                                           "P1-FAIL-01",
+                                           "P1-FAIL-02",
+                                           "P1-HAZ-STALE-01",
+                                           "P1-ESTOP-01"
+                                       ],
+                                "P2":  [
+                                           "P1-HAZ-STALE-01",
+                                           "P2-HIL-03",
+                                           "P2-HIL-04"
+                                       ],
+                                "P3":  [
+                                           "P1-HAZ-STALE-01",
+                                           "P3-CAN-06",
+                                           "P3-WD-01",
+                                           "P3-WD-02",
+                                           "P3-WD-03",
+                                           "P3-ESTOP-01"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "t0..t6 oracle instrumentation, initial-speed strata and steady-clock synchronization are validated"
+                      ],
+    "scenario_data_version":  "p1_emergency_braking_timeline_v2; BL-04 P1-WD/FAIL/HAZ-STALE/ESTOP stimuli and inherited profile variants",
+    "independent_oracle":  "fault/hazard injector clock plus simulator/physical velocity measurement independent of safety chain",
+    "variables":  {
+                      "independent":  [
+                                          "stimulus type, initial speed, sensor phase and system load"
+                                      ],
+                      "dependent":  [
+                                        "t3-t0, t5-t0, t6-t0 and stopping distance"
+                                    ],
+                      "controlled":  [
+                                         "brake capability, road, load, TTLs and watchdog settings"
+                                     ]
+                  },
+    "sample_size":  "at least 1000 valid automated P1 trials before P99; all raw values retained",
+    "metrics_formula":  [
+                            "software_stop_latency = t3-t0",
+                            "response_latency = t5-t0",
+                            "full_stop_latency = t6-t0"
+                        ],
+    "threshold":  {
+                      "pass":  "every trial has t3-t0 \u003c=270 ms and t5-t0 \u003c=500 ms; P99/max reported",
+                      "warning":  "any t5-t0 is 400-500 ms",
+                      "hard_fail":  "any internal-gate breach; t5-t0 \u003e1 s stops configuration escalation",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

@@ -1,0 +1,12 @@
+uint8 CORRELATION_REGISTERED_STREAM_HEADER=1
+
+dg202604_interfaces/MessageContext context
+uint8 correlation_mode
+string<=64 stream_id
+bool has_device_sample_id
+unique_identifier_msgs/UUID device_sample_id
+uint64 sample_sequence
+builtin_interfaces/Time source_stamp
+string<=64 source_frame_id
+dg202604_interfaces/TimeQuality time_quality
+dg202604_interfaces/ResultStatus status

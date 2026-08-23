@@ -1,0 +1,118 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-PERF-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-PERF-002"
+                        ],
+    "claim":  "Oracle-verified unique cleaned area divided by total mission time reaches 3500 m2/h in P1, with turns, avoidance, pauses, retries and cleanup included.",
+    "falsifier":  "Efficiency is below threshold, planned/net area replaces verified unique area, excluded time changes the result, or accelerated simulation wall time is used.",
+    "profile":  [
+                    "P1",
+                    "P2",
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P2":  "P2_J6_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-PERF-01"
+                                       ],
+                                "P2":  [
+                                           "P2-PERF-01"
+                                       ],
+                                "P3":  [
+                                           "P3-PERF-01"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "cleaned-area oracle, mission start/end events, real-time-factor policy and timeout are frozen"
+                      ],
+    "scenario_data_version":  "p1_cleaning_efficiency_suite_v1; large-area routes and obstacle seeds v1",
+    "independent_oracle":  "truth-grid unique-cleaning accumulator and simulator-time event recorder",
+    "variables":  {
+                      "independent":  [
+                                          "route, obstacle seed, speed limit and cleaning duty cycle"
+                                      ],
+                      "dependent":  [
+                                        "verified unique area, elapsed time and efficiency"
+                                    ],
+                      "controlled":  [
+                                         "swath, overlap policy, map, timeout and time source"
+                                     ]
+                  },
+    "sample_size":  "at least 30 complete/timeout missions across the preregistered route strata",
+    "metrics_formula":  [
+                            "total_efficiency_m2ph = oracle_verified_unique_cleaned_area / profile_mission_elapsed_time * 3600"
+                        ],
+    "threshold":  {
+                      "pass":  "total_efficiency_m2ph \u003e=3500 with complete time/area denominator",
+                      "warning":  "efficiency 3150-3500 or speed reaches 80% of verified capability",
+                      "hard_fail":  "below 3150, denominator manipulation, planned-area substitution or wrong time source",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

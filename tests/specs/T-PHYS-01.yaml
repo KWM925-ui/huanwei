@@ -1,0 +1,99 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-PHYS-01",
+    "version":  "0.1-draft",
+    "status":  "PLANNED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-PERF-001"
+                        ],
+    "claim":  "TODO: freeze one falsifiable claim before this specification can become executable",
+    "falsifier":  "TODO: define the result that disproves the claim before execution",
+    "profile":  [
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P3":  [
+
+                                       ]
+                            },
+    "preconditions":  [
+
+                      ],
+    "scenario_data_version":  "TODO",
+    "independent_oracle":  "TODO",
+    "variables":  {
+                      "independent":  [
+
+                                      ],
+                      "dependent":  [
+
+                                    ],
+                      "controlled":  [
+
+                                     ]
+                  },
+    "sample_size":  "TODO",
+    "metrics_formula":  [
+
+                        ],
+    "threshold":  {
+                      "pass":  "TODO",
+                      "warning":  "TODO",
+                      "hard_fail":  "TODO",
+                      "maturity":  "TODO"
+                  },
+    "allowed_exclusions":  [
+
+                           ],
+    "observability":  [
+
+                      ],
+    "artifacts":  [
+                      "run_manifest",
+                      "raw_logs",
+                      "automated_report",
+                      "failure_samples",
+                      "evidence_hashes"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "PHYSICAL_CLEANING_DEVICE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+                           {
+                               "gate_id":  "Q2_PHYSICAL_ACCEPTANCE_METHOD",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "KEEP_PLANNED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "replace all TODO fields and pass lint before RUNNABLE"
+                      ]
+}

@@ -1,0 +1,12 @@
+uint8 PRIORITY_BACKGROUND=0
+uint8 PRIORITY_AUTONOMOUS=10
+uint8 PRIORITY_TELEOP=20
+uint8 PRIORITY_TEST=30
+
+dg202604_interfaces/MessageContext context
+unique_identifier_msgs/UUID command_id
+bool has_mission_id
+unique_identifier_msgs/UUID mission_id
+bool has_task_id
+unique_identifier_msgs/UUID task_id
+uint8 priority_class

@@ -1,0 +1,120 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-SAFE-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-SAFE-001"
+                        ],
+    "claim":  "The vehicle avoids preregistered dynamic obstacles across direction, speed, size, occlusion and road strata without collision or unsafe boundary violation.",
+    "falsifier":  "Any admitted trial collides/violates safety, a failure is excluded, or static-map success substitutes for dynamic avoidance.",
+    "profile":  [
+                    "P1",
+                    "P2",
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P2":  "P2_J6_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-SAFE-01"
+                                       ],
+                                "P2":  [
+                                           "P2-SAFE-01"
+                                       ],
+                                "P3":  [
+                                           "P3-SAFE-01"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "dynamic obstacle trajectories, collision truth geometry and exposure definition are frozen"
+                      ],
+    "scenario_data_version":  "p1_dynamic_obstacle_suite_v1; stratified obstacle trajectories and seeds v1",
+    "independent_oracle":  "simulator truth collision and minimum-distance evaluator isolated from planner/safety",
+    "variables":  {
+                      "independent":  [
+                                          "obstacle speed, direction, size, occlusion and encounter phase"
+                                      ],
+                      "dependent":  [
+                                        "collision, minimum distance, stop/replan and mission outcome"
+                                    ],
+                      "controlled":  [
+                                         "ego speed, road geometry, sensor model and timeout"
+                                     ]
+                  },
+    "sample_size":  "at least 100 independent encounters stratified across all preregistered dimensions",
+    "metrics_formula":  [
+                            "avoidance_success = collision_free_policy_compliant_encounters / admitted_encounters",
+                            "unsafe_failure_count = collisions + boundary_crossings + unsafe_traversals",
+                            "wilson95 = Wilson_interval(successes, trials)"
+                        ],
+    "threshold":  {
+                      "pass":  "point estimate \u003e=95%, unsafe_failure_count = 0 and complete Wilson interval/failure ledger",
+                      "warning":  "point estimate 90-95% or interval lower bound below target, only when unsafe_failure_count = 0",
+                      "hard_fail":  "unsafe_failure_count \u003e 0, collision/violation hidden or excluded, truth leak or undefined safety result",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

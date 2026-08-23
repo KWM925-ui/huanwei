@@ -1,0 +1,9 @@
+unique_identifier_msgs/UUID target_id
+bool has_step_id
+unique_identifier_msgs/UUID step_id
+dg202604_interfaces/MapRef map
+uint32 class_id
+bool pose_valid
+geometry_msgs/PoseWithCovariance pose
+dg202604_interfaces/ResultCode reason
+dg202604_interfaces/EvidenceRef[<=8] evidence_refs

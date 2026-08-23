@@ -1,0 +1,113 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-VALUE-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-VALUE-001"
+                        ],
+    "claim":  "Against frozen manual/fixed-route baselines, the system improves verified coverage/quality or labor intervention under equal area and operating assumptions.",
+    "falsifier":  "Inputs/area/budget differ, no primary benefit exists, costs are omitted, or societal benefit is asserted without traceable operational evidence.",
+    "profile":  [
+                    "P1",
+                    "P3",
+                    "SUB"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED",
+                                        "SUB":  "SUB_ARTIFACT_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-VALUE-01"
+                                       ],
+                                "P3":  [
+                                           "P3-VALUE-01"
+                                       ],
+                                "SUB":  [
+                                            "SUB-VALUE-01"
+                                        ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "baseline routes, labor assumptions, area truth and cost model are frozen"
+                      ],
+    "scenario_data_version":  "p1_application_value_comparison_v1; paired zone/seed and cost assumptions v1",
+    "independent_oracle":  "paired area/time/intervention evaluator and auditable cost spreadsheet",
+    "variables":  {
+                      "independent":  [
+                                          "autonomous, fixed-route or manual strategy"
+                                      ],
+                      "dependent":  [
+                                        "coverage, omissions, elapsed time, interventions and modeled cost"
+                                    ],
+                      "controlled":  [
+                                         "zone, litter load, working time, energy/labor prices and timeout"
+                                     ]
+                  },
+    "sample_size":  "at least 30 paired zone runs per compared strategy",
+    "metrics_formula":  [
+                            "coverage_gain = autonomous_coverage - baseline_coverage",
+                            "intervention_reduction = baseline_interventions - autonomous_interventions"
+                        ],
+    "threshold":  {
+                      "pass":  "at least one preregistered primary value metric improves with no safety/quality regression and all cost assumptions disclosed",
+                      "warning":  "positive point estimate with inconclusive interval",
+                      "hard_fail":  "unequal comparison, omitted cost/failure or unsupported social-value claim",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

@@ -1,0 +1,99 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-HIL-02",
+    "version":  "0.1-draft",
+    "status":  "PLANNED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-HIL-003"
+                        ],
+    "claim":  "TODO: freeze one falsifiable claim before this specification can become executable",
+    "falsifier":  "TODO: define the result that disproves the claim before execution",
+    "profile":  [
+                    "P2"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P2":  "P2_J6_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P2":  [
+                                           "P2-HIL-09"
+                                       ]
+                            },
+    "preconditions":  [
+
+                      ],
+    "scenario_data_version":  "TODO",
+    "independent_oracle":  "TODO",
+    "variables":  {
+                      "independent":  [
+
+                                      ],
+                      "dependent":  [
+
+                                    ],
+                      "controlled":  [
+
+                                     ]
+                  },
+    "sample_size":  "TODO",
+    "metrics_formula":  [
+
+                        ],
+    "threshold":  {
+                      "pass":  "TODO",
+                      "warning":  "TODO",
+                      "hard_fail":  "TODO",
+                      "maturity":  "TODO"
+                  },
+    "allowed_exclusions":  [
+
+                           ],
+    "observability":  [
+
+                      ],
+    "artifacts":  [
+                      "run_manifest",
+                      "raw_logs",
+                      "automated_report",
+                      "failure_samples",
+                      "evidence_hashes"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+                           {
+                               "gate_id":  "Q4_J6_VERSION_MATRIX",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "Q5_J6_DDS_OR_VENDOR_ADAPTER",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           }
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "KEEP_PLANNED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "replace all TODO fields and pass lint before RUNNABLE"
+                      ]
+}

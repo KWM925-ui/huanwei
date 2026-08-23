@@ -1,0 +1,18 @@
+uint8 WAITING_FOR_ADVANCE=0
+uint8 HEALTHY=1
+uint8 STALL_LATCHED=2
+uint8 BACKJUMP_LATCHED=3
+uint8 MODE_INVALID=4
+
+dg202604_interfaces/MessageContext context
+dg202604_interfaces/FreshnessMetadata freshness
+uint8 state
+bool use_sim_time
+string<=64 clock_authority_topic
+uint32 logical_authority_count
+bool advanced_once
+bool steady_watchdog_healthy
+bool run_rotation_required
+bool channel_session_rotation_required
+bool cache_clear_required
+dg202604_interfaces/ResultStatus status

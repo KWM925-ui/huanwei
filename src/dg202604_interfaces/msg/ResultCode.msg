@@ -1,0 +1,16 @@
+uint8 SEVERITY_INFO=0
+uint8 SEVERITY_WARNING=1
+uint8 SEVERITY_ERROR=2
+uint8 SEVERITY_CRITICAL=3
+
+uint8 RECOVERY_NONE=0
+uint8 RECOVERY_RETRY=1
+uint8 RECOVERY_RECONFIGURE=2
+uint8 RECOVERY_RESTART=3
+uint8 RECOVERY_OPERATOR=4
+
+string<=32 domain
+uint32 code
+uint8 severity
+bool retryable
+uint8 recovery_policy

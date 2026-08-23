@@ -1,0 +1,22 @@
+uint8 START=1
+uint8 PAUSE=2
+uint8 RESUME=3
+uint8 RETURN_HOME=4
+uint8 CANCEL=5
+uint8 STOP=6
+
+dg202604_interfaces/RequestContext request
+uint8 intent
+bool has_mission_plan
+dg202604_interfaces/MissionPlanRef mission_plan
+bool has_target_mission_id
+unique_identifier_msgs/UUID target_mission_id
+bool has_expected_state_revision
+uint64 expected_state_revision
+string<=256 reason
+---
+bool accepted
+bool has_mission_id
+unique_identifier_msgs/UUID mission_id
+dg202604_interfaces/MissionState state
+dg202604_interfaces/ResultStatus status

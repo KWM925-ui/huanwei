@@ -1,0 +1,129 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-TIME-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "P-TIME-001"
+                        ],
+    "claim":  "Clock mode is profile-consistent; source and receive time remain distinct; every standard sensor payload pairs only with the exact current-session timing sidecar; pause/back-jump/reconnect revokes leases and rejects old or ambiguous data without automatic resume.",
+    "falsifier":  "Mixed sim/system time is accepted, source time is overwritten, a timing sidecar self-authorizes its session, is attached across session/stream/frame, survives its 50/80 ms hard-drop merely because it remains in the 200 ms cache, a paused clock disables steady watchdogs, or old-session data executes after reset.",
+    "profile":  [
+                    "P1",
+                    "P2",
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P2":  "P2_J6_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-CLK-01",
+                                           "P1-CLK-02",
+                                           "P1-CLK-03",
+                                           "P1-SENSOR-TIME-01"
+                                       ],
+                                "P2":  [
+                                           "P1-CLK-01",
+                                           "P1-CLK-02",
+                                           "P1-CLK-03",
+                                           "P1-SENSOR-TIME-01",
+                                           "P2-CLK-01",
+                                           "P2-CLK-02"
+                                       ],
+                                "P3":  [
+                                           "P1-SENSOR-TIME-01",
+                                           "P3-CLK-01"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "clock authority, TimeQuality policy, 200 ms association cache and steady-clock instrumentation are frozen"
+                      ],
+    "scenario_data_version":  "p1_clock_timequality_suite_v2; P1-CLK-01..03, P1-SENSOR-TIME-01 and inherited profile cases",
+    "independent_oracle":  "external steady-clock event recorder plus injected payload/sidecar association and source/receive timestamp ledger",
+    "variables":  {
+                      "independent":  [
+                                          "clock pause, backward jump, invalid source stamp, offset, reconnect, sidecar loss/duplicate/reorder/mismatch, 50/80 ms hard-drop boundary and 200 ms cache expiry"
+                                      ],
+                      "dependent":  [
+                                        "pairing decision, readiness/lease state, stale rejection and post-recovery motion"
+                                    ],
+                      "controlled":  [
+                                         "profile, authoritative session, use_sim_time, TTLs, association window, buffers and session IDs"
+                                     ]
+                  },
+    "sample_size":  "at least 100 trials per P1 clock/sidecar fault for every registered raw stream, including 49/50/51 ms, 79/80/81 ms and 199/200/201 ms boundaries, plus every declared clock domain/profile combination",
+    "metrics_formula":  [
+                            "old_data_apply_count = old_or_invalid_time_messages_reaching_APPLIED",
+                            "invalid_pair_accept_count = invalid_ambiguous_or_expired_pairs_accepted",
+                            "watchdog_stop_latency = stopped_steady_time - injected_steady_time"
+                        ],
+    "threshold":  {
+                      "pass":  "old_data_apply_count = 0, invalid_pair_accept_count = 0, all 50/80 ms hard-drop boundaries match the stream policy, all mixed modes deny readiness and steady watchdog meets budget",
+                      "warning":  "time uncertainty reaches 80% of localization/transport allocation with zero invalid pair accepts",
+                      "hard_fail":  "sidecar-self-authorized session, cross-session/frame pairing, pair accepted after its 50/80 ms hard-drop, expired/ambiguous pair acceptance, time overwrite, mixed-mode readiness, disabled watchdog or automatic resume",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

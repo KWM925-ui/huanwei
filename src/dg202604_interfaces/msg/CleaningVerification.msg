@@ -1,0 +1,23 @@
+uint8 INCONCLUSIVE=0
+uint8 VERIFIED=1
+uint8 FAILED=2
+
+std_msgs/Header header
+dg202604_interfaces/MessageContext context
+unique_identifier_msgs/UUID verification_id
+bool has_target_id
+unique_identifier_msgs/UUID target_id
+bool has_area_id
+unique_identifier_msgs/UUID area_id
+unique_identifier_msgs/UUID mission_id
+unique_identifier_msgs/UUID task_id
+dg202604_interfaces/MapRef map
+unique_identifier_msgs/UUID[<=16] before_observation_ids
+unique_identifier_msgs/UUID[<=16] after_observation_ids
+string<=64 verification_method
+string<=64 model_id
+string<=32 model_version
+float32 confidence
+uint8 outcome
+dg202604_interfaces/EvidenceRef[<=16] evidence_refs
+dg202604_interfaces/ResultStatus status

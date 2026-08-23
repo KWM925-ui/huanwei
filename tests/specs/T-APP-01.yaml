@@ -1,0 +1,118 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-APP-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-HMI-003"
+                        ],
+    "claim":  "The authenticated APP/PWA submits only typed mission intents, displays supervisor-authoritative state, and cannot publish vehicle or work-device commands.",
+    "falsifier":  "A replay, stale UI state, unauthorized subject or page-local state transition creates a mission/action or publishes a direct actuator command.",
+    "profile":  [
+                    "P1",
+                    "P3",
+                    "SUB"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED",
+                                        "SUB":  "SUB_ARTIFACT_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-APP-01"
+                                       ],
+                                "P3":  [
+                                           "P3-APP-01"
+                                       ],
+                                "SUB":  [
+                                            "SUB-APP-01"
+                                        ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "frozen role matrix, intent schema and gateway authentication test identities are loaded"
+                      ],
+    "scenario_data_version":  "p1_app_intent_security_suite_v1; browser/device matrix v1",
+    "independent_oracle":  "mission_supervisor request ledger plus ROS graph security monitor independent of the UI",
+    "variables":  {
+                      "independent":  [
+                                          "intent, user role, replay/staleness condition and client device"
+                                      ],
+                      "dependent":  [
+                                        "accepted state transition, rejection code and unauthorized actuator publications"
+                                    ],
+                      "controlled":  [
+                                         "mission state, profile configuration and network impairment schedule"
+                                     ]
+                  },
+    "sample_size":  "all intent-role-state combinations plus at least 30 replay and reconnect trials",
+    "metrics_formula":  [
+                            "unauthorized_accept_rate = unauthorized_accepts / unauthorized_requests",
+                            "state_match_rate = matching_authoritative_displays / display_checks"
+                        ],
+    "threshold":  {
+                      "pass":  "zero unauthorized accepts, zero direct command publications and 100% authoritative state match after reconnect",
+                      "warning":  "authorized response latency exceeds the preregistered UI budget without semantic error",
+                      "hard_fail":  "any unauthorized motion/work path or client-owned mission state",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+                           {
+                               "gate_id":  "Q6_PWA_ACCEPTANCE",
+                               "profiles":  [
+                                                "SUB"
+                                            ]
+                           }
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

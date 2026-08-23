@@ -1,0 +1,124 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-LOC-01",
+    "version":  "0.3-linted",
+    "status":  "LINTED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "required",
+    "requirement_ids":  [
+                            "R-PERF-003"
+                        ],
+    "claim":  "Localization error against independent truth has P95 planar error no greater than 50 mm while retaining RMSE, P50, max, drift and time uncertainty.",
+    "falsifier":  "P95 exceeds 50 mm, truth leaks into localization, time alignment is invalid, or only a selected/average metric is reported.",
+    "profile":  [
+                    "P1",
+                    "P2",
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P1":  "P1_SIM_VALIDATED",
+                                        "P2":  "P2_J6_VALIDATED",
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P1":  [
+                                           "P1-LOC-01"
+                                       ],
+                                "P2":  [
+                                           "P2-LOC-01"
+                                       ],
+                                "P3":  [
+                                           "P3-TF-01"
+                                       ]
+                            },
+    "preconditions":  [
+                          "frozen source, build, interface, profile and parameter hashes are recorded before run admission",
+                          "every referenced scenario, dataset and independent-oracle asset resolves to an immutable content hash before RUNNABLE",
+                          "required hardware and official gates for the selected profile are closed, otherwise the case conclusion is BLOCKED",
+                          "truth and evaluator-only data are isolated from the business ROS graph",
+                          "truth trajectory, alignment method, calibration and map revision are frozen"
+                      ],
+    "scenario_data_version":  "p1_localization_benchmark_v1; trajectories, map and truth calibration v1",
+    "independent_oracle":  "simulator/external trajectory truth excluded from the localization business graph",
+    "variables":  {
+                      "independent":  [
+                                          "trajectory, speed, environment and sensor degradation"
+                                      ],
+                      "dependent":  [
+                                        "planar/yaw error, drift and relocalization result"
+                                    ],
+                      "controlled":  [
+                                         "map, calibration, estimator configuration and alignment algorithm"
+                                     ]
+                  },
+    "sample_size":  "at least 30 runs and enough synchronized poses to report P50/P95/max for every trajectory stratum",
+    "metrics_formula":  [
+                            "planar_error = norm(estimated_xy - aligned_truth_xy)",
+                            "RMSE = sqrt(mean(planar_error^2))"
+                        ],
+    "threshold":  {
+                      "pass":  "P95 planar error \u003c= 0.05 m with valid alignment and complete distribution",
+                      "warning":  "P95 is 0.04-0.05 m or synchronization uncertainty consumes \u003e80% of its allocation",
+                      "hard_fail":  "P95 \u003e 0.05 m, truth leak, invalid alignment or incomplete denominator",
+                      "maturity":  "PROVISIONAL_P1"
+                  },
+    "allowed_exclusions":  [
+                               "run rejected before stimulus because a preregistered admission precondition failed",
+                               "independent-oracle integrity failure detected before metric aggregation",
+                               "infrastructure outage outside the system under test, retained as INVALID with raw evidence and owner approval"
+                           ],
+    "observability":  [
+                          "run_id, test_id, case_id, profile, seed and all source/config/model/map/data hashes",
+                          "ROS graph, process, lifecycle, QoS, TF and clock audit snapshots plus synchronized topic timeline",
+                          "independent-oracle raw observations and monotonic event timestamps",
+                          "all admitted trials including failures, retries, exclusions and denominator membership"
+                      ],
+    "artifacts":  [
+                      "run_manifest.json",
+                      "raw_rosbag_or_equivalent_log",
+                      "oracle_raw_data",
+                      "machine_readable_metrics.json",
+                      "automated_report.html",
+                      "failure_and_exclusion_ledger.json",
+                      "evidence_hash_manifest.json"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "J6_TARGET_AND_TOOLCHAIN_AVAILABLE",
+                               "profiles":  [
+                                                "P2"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+                           {
+                               "gate_id":  "Q8_OFFICIAL_SCENARIOS_AND_METRICS",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "aggregation_rule":  {
+                             "method":  "ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "FORBID_FOR_LINTED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "all referenced scenario, dataset and oracle content hashes resolve",
+                          "a reviewed harness implementation is bound to every required case_id",
+                          "profile gates are closed or the affected case remains BLOCKED",
+                          "an independent reviewer promotes the specification from LINTED to RUNNABLE"
+                      ]
+}

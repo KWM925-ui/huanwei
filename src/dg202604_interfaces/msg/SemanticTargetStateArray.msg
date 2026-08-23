@@ -1,0 +1,6 @@
+std_msgs/Header header
+dg202604_interfaces/MessageContext context
+dg202604_interfaces/MapRef map
+uint64 store_revision
+dg202604_interfaces/SemanticTargetState[<=512] targets
+dg202604_interfaces/ResultStatus status

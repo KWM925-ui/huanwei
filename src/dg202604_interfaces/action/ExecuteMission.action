@@ -1,0 +1,31 @@
+dg202604_interfaces/MessageContext context
+unique_identifier_msgs/UUID mission_id
+dg202604_interfaces/MissionPlanRef mission_plan
+dg202604_interfaces/MapRef map
+string<=64 policy_version
+---
+uint8 COMPLETED=1
+uint8 CANCELED=2
+uint8 STOPPED=3
+uint8 FAILED=4
+uint8 SAFETY_STOPPED=5
+
+uint8 outcome
+float32 completed_area_m2
+float32 reachable_area_m2
+float32 omitted_area_m2
+dg202604_interfaces/ResultStatus status
+dg202604_interfaces/MissionStepResult[<=128] step_results
+dg202604_interfaces/IncompleteMissionArea[<=64] incomplete_areas
+dg202604_interfaces/IncompleteMissionTarget[<=256] incomplete_targets
+dg202604_interfaces/EvidenceRef[<=16] evidence_refs
+---
+bool has_current_step_id
+unique_identifier_msgs/UUID current_step_id
+float32 overall_progress
+float32 completed_area_m2
+float32 reachable_area_m2
+float32 omitted_area_m2
+uint32 retry_count
+bool degraded
+dg202604_interfaces/ResultCode latest_event

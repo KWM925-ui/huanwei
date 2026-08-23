@@ -1,0 +1,100 @@
+﻿{
+    "schema_version":  "1.0",
+    "test_id":  "T-CAN-06",
+    "version":  "0.1-draft",
+    "status":  "PLANNED",
+    "execution_state":  "NOT_EXECUTED",
+    "validation_domain":  "TECHNICAL",
+    "obligation":  "conditional",
+    "requirement_ids":  [
+                            "P-CAN-001",
+                            "D-SAFE-001"
+                        ],
+    "claim":  "TODO: freeze one falsifiable claim before this specification can become executable",
+    "falsifier":  "TODO: define the result that disproves the claim before execution",
+    "profile":  [
+                    "P3"
+                ],
+    "minimum_evidence_by_profile":  {
+                                        "P3":  "P3_REAL_VALIDATED"
+                                    },
+    "case_ids_by_profile":  {
+                                "P3":  [
+                                           "P3-CAN-06"
+                                       ]
+                            },
+    "preconditions":  [
+
+                      ],
+    "scenario_data_version":  "TODO",
+    "independent_oracle":  "TODO",
+    "variables":  {
+                      "independent":  [
+
+                                      ],
+                      "dependent":  [
+
+                                    ],
+                      "controlled":  [
+
+                                     ]
+                  },
+    "sample_size":  "TODO",
+    "metrics_formula":  [
+
+                        ],
+    "threshold":  {
+                      "pass":  "TODO",
+                      "warning":  "TODO",
+                      "hard_fail":  "TODO",
+                      "maturity":  "TODO"
+                  },
+    "allowed_exclusions":  [
+
+                           ],
+    "observability":  [
+
+                      ],
+    "artifacts":  [
+                      "run_manifest",
+                      "raw_logs",
+                      "automated_report",
+                      "failure_samples",
+                      "evidence_hashes"
+                  ],
+    "hardware_gates":  [
+                           {
+                               "gate_id":  "REAL_VEHICLE_AND_SAFE_TEST_SITE_AVAILABLE",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           },
+                           {
+                               "gate_id":  "MATCHED_CAN_FIRMWARE_WIRING_AND_ANALYZER",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "official_gates":  [
+                           {
+                               "gate_id":  "Q10_CAN_FIRMWARE_CHANNELS_AND_WIRING",
+                               "profiles":  [
+                                                "P3"
+                                            ]
+                           }
+                       ],
+    "aggregation_rule":  {
+                             "method":  "IF_GATE_TRUE_ALL_REQUIRED_CASES",
+                             "allowed_conclusions":  [
+                                                         "PASS",
+                                                         "PASS_PROVISIONAL"
+                                                     ],
+                             "empty_case_policy":  "KEEP_PLANNED",
+                             "not_applicable_policy":  "REQUIRE_OWNER_REASON_APPROVAL_AND_ALTERNATIVE_EVIDENCE",
+                             "blocked_policy":  "NEVER_COERCE_TO_PASS"
+                         },
+    "runnable_when":  [
+                          "replace all TODO fields and pass lint before RUNNABLE"
+                      ]
+}
