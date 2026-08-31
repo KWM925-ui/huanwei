@@ -1,0 +1,47 @@
+# 轨迹控制器的内部长任务接口。
+#
+# navigation_executor 只把已经校验的导航身份、地图引用和目标步骤交给
+# trajectory_controller。控制器负责生成/检查阿克曼轨迹、跟踪车辆反馈，
+# 并且只通过 vehicle/command_candidate 发送候选命令。
+dg202604_interfaces/RequestContext request
+unique_identifier_msgs/UUID mission_id
+unique_identifier_msgs/UUID step_id
+unique_identifier_msgs/UUID task_id
+dg202604_interfaces/MissionPlanRef mission_plan
+dg202604_interfaces/MapRef map
+dg202604_interfaces/NavigateStep step
+---
+# 结果枚举与 NavigateToPose 保持一致，便于 navigation_executor 无损映射。
+uint8 COMPLETED=1
+uint8 PARTIALLY_COMPLETED=2
+uint8 UNREACHABLE=3
+uint8 CANCELED=4
+uint8 STOPPED=5
+uint8 SAFETY_STOPPED=6
+uint8 FAILED=7
+
+uint8 outcome
+dg202604_interfaces/ResultStatus status
+bool has_final_pose
+geometry_msgs/PoseStamped final_pose
+bool has_error_metrics
+float32 position_error_m
+float32 yaw_error_rad
+float32 path_length_m
+uint32 replan_count
+uint32 attempt_count
+dg202604_interfaces/EvidenceRef[<=8] evidence_refs
+---
+# Feedback 只描述轨迹控制进度，不改变 mission_supervisor 的状态权威。
+uint8 PHASE_APPROACHING=1
+uint8 PHASE_TRACKING=2
+uint8 PHASE_FINAL_ALIGN=3
+uint8 PHASE_BLOCKED=4
+uint8 PHASE_STOPPING=5
+
+uint8 phase
+float32 progress
+float32 distance_remaining_m
+uint32 replan_count
+bool degraded
+dg202604_interfaces/ResultCode latest_event

@@ -1,0 +1,121 @@
+schema_version: 1.0.0
+profile_id: P1
+gate_id: P1_REVIEW_GATE
+status: BLOCKED
+target: GAZEBO_SIL_MINIMUM_CLOSED_LOOP
+required_evidence:
+  G-01_scene_reproducibility:
+    status: PASS
+    required:
+    - world_hash
+    - model_hash
+    - plugin_hash
+    - random_seed
+    observed_evidence:
+    - world_sha256_46de9abc36db30ed5e73bb1b4c806b9cbf492281f44a9d80e9300b2d459e1e5f
+    - model_sha256_82ccde35b5b3166d71d9d67697bf2977b051037e920d1b1f6f8b4cc0ab4e7490
+    - model_config_sha256_59566e349af4206cd8b8bb3889bbe4c17c550299a121c33367fcd536c73078ee
+    - parameter_sha256_b3f45d7c899e57901b607bd61a7f1cbafa8840eefc8ea3be744a982ff3199728
+    - gazebo_plugin_hashes_recorded
+    - seed_202604
+  G-02_ackermann_model:
+    status: PASS
+    required:
+    - urdf_or_sdf_revision
+    - wheelbase_m
+    - track_width_m
+    - wheel_radius_m
+    - steering_limits
+    - speed_limits
+    - braking_limits
+    observed_evidence:
+    - sdf_revision_1.0.0
+    - p1_model_parameters_yaml
+    - wheelbase_0.60_m
+    - track_width_0.90_m
+    - wheel_radius_0.15_m
+    - steering_limit_0.65_rad
+    - speed_limits_forward_1.0_reverse_0.5_mps
+    - acceleration_limit_0.8_mps2
+    - simulation_deceleration_budget_1.5_mps2
+  G-03_diff_drive_scope:
+    status: DEFINED
+    required:
+    - software_chain_only
+    - excluded_from_kinematic_claims
+  G-04_clock_authority:
+    status: PASS
+    required:
+    - clock_topic
+    - production_publisher
+    - use_sim_time_uniformity
+  G-05_business_tf:
+    status: PASS
+    required:
+    - map_to_odom_authority
+    - odom_to_base_link_authority
+    - truth_isolation_audit
+    observed_evidence:
+    - map_to_odom_localization_boundary_pc
+    - odom_to_base_link_state_estimator_pc
+    - no_duplicate_parent
+    - truth_tf_forbidden
+  G-06_vehicle_state:
+    status: PASS
+    required:
+    - vehicle_state_source_stamp
+    - wheel_odometry_source
+    - backend_session_binding
+    observed_evidence:
+    - vehicle_state_source_gazebo_wheel_odometry
+    - wheel_odometry_source_joint_states
+    - backend_session_binding
+  G-07_safety_chain:
+    status: DEFINED
+    required:
+    - authorized_command_topic
+    - backend_only_execution_path
+    - watchdog_stop_evidence
+  G-08_independent_oracle:
+    status: PASS
+    required:
+    - oracle_process
+    - kinematic_checker
+    - truth_not_in_business_graph
+    observed_evidence:
+    - kinematic_oracle_process
+    - truth_topic_only_consumed_by_oracle
+    - max_position_error_m_0.0293
+    - no_control_or_tf_publication
+  G-09_evidence_bundle:
+    status: PASS
+    required:
+    - run_manifest
+    - event_timeline
+    - graph_qos_tf_clock_audit
+    - metrics
+    - artifact_hashes
+  G-10_mission_boundary:
+    status: PASS
+    required:
+    - mission_control_endpoint
+    - mission_supervisor_authority
+    - operator_intent_only
+    observed_evidence:
+    - mission_control_service_wire_type
+    - topic_manifest_mission_supervisor_authority
+    - mission_supervisor_declares_mission_state_publisher
+    - mission_supervisor_declares_execution_authorization_publisher
+    - p1_05_mission_core_tests_6_passed
+    - mission_supervisor_lifecycle_smoke
+    - supervisor_topics_exclude_vehicle_work_commands
+allowed_early_work:
+- interface_and_backend_contract_tests
+- safety_chain_fault_injection
+- isolated_gazebo_clock_and_vehicle_model_bringup
+- oracle_and_evidence_harness
+forbidden_claims_before_open:
+- T-KIN-01_PASS
+- T-TF-01_PASS
+- complete_navigation_or_cleaning_mission
+- J6_or_real_vehicle_equivalence

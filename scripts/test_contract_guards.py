@@ -9,10 +9,46 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import os
 from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def resolve_powershell() -> tuple[str, bool]:
+    """返回 PowerShell 可执行文件和是否需要 WSL 路径转换。
+
+    测试可能在原生 Windows 或 WSL2 中运行。WSL 调用 Windows PowerShell
+    时，`/home/...` 是 Linux 路径，必须先转成 `\\wsl.localhost\\...`；同时
+    显式使用 Bypass，避免当前用户策略把受控只读 linter 拦在测试入口外。
+    """
+
+    powershell = shutil.which("powershell") or shutil.which("powershell.exe")
+    if powershell is None:
+        raise AssertionError("PowerShell is required for the TestSpec linter")
+    return powershell, os.name != "nt" and powershell.lower().endswith("powershell.exe")
+
+
+def powershell_script_command(script: Path) -> list[str]:
+    """构造跨 Windows/WSL 的只读 PowerShell 脚本命令。"""
+
+    powershell, needs_wsl_path = resolve_powershell()
+    script_arg = script
+    if needs_wsl_path:
+        converted = subprocess.run(
+            ["wslpath", "-w", str(script)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if converted.returncode != 0 or not converted.stdout.strip():
+            raise AssertionError(
+                f"Unable to convert WSL script path for PowerShell: {script}\n"
+                f"{converted.stderr}"
+            )
+        script_arg = converted.stdout.strip()
+    return [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script_arg)]
 
 
 class ContractGuardNegativeTests(unittest.TestCase):
@@ -26,11 +62,8 @@ class ContractGuardNegativeTests(unittest.TestCase):
         )
         if validation.returncode != 0:
             raise AssertionError(f"Baseline validator must pass before mutation tests:\n{validation.stdout}")
-        powershell = shutil.which("powershell") or shutil.which("powershell.exe")
-        if powershell is None:
-            raise AssertionError("PowerShell is required for the TestSpec linter")
         lint = subprocess.run(
-            [powershell, "-NoProfile", "-File", str(REPO_ROOT / "tests" / "specs" / "lint_registry.ps1")],
+            powershell_script_command(REPO_ROOT / "tests" / "specs" / "lint_registry.ps1"),
             check=False,
             capture_output=True,
             text=True,
@@ -56,10 +89,8 @@ class ContractGuardNegativeTests(unittest.TestCase):
         )
 
     def run_spec_linter(self) -> subprocess.CompletedProcess[str]:
-        powershell = shutil.which("powershell") or shutil.which("powershell.exe")
-        self.assertIsNotNone(powershell, "PowerShell is required for the TestSpec linter")
         return subprocess.run(
-            [powershell, "-NoProfile", "-File", str(self.workspace / "tests" / "specs" / "lint_registry.ps1")],
+            powershell_script_command(self.workspace / "tests" / "specs" / "lint_registry.ps1"),
             check=False,
             capture_output=True,
             text=True,

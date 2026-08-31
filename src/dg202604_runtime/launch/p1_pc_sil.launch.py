@@ -111,5 +111,54 @@ def generate_launch_description():
                 parameters=common,
                 output="screen",
             ),
+            # 计划存储只读提供 typed MissionPlan；它不接受写入，也不负责状态机。
+            LifecycleNode(
+                package="dg202604_runtime",
+                executable="immutable_plan_store",
+                name="immutable_plan_store",
+                namespace="",
+                parameters=common,
+                output="screen",
+            ),
+            # 轨迹控制器独立承接导航执行请求，并且是
+            # vehicle/command_candidate 的唯一自动驾驶候选源。
+            LifecycleNode(
+                package="dg202604_runtime",
+                executable="trajectory_controller",
+                name="trajectory_controller",
+                namespace="",
+                parameters=common,
+                output="screen",
+            ),
+            # task_executor 只读取已冻结计划并提供 ExecuteMission Action；未接入的
+            # 导航/清扫/返航步骤会稳定拒绝，绝不直接生成车辆或作业命令。
+            LifecycleNode(
+                package="dg202604_runtime",
+                executable="task_executor",
+                name="task_executor",
+                namespace="",
+                parameters=common,
+                output="screen",
+            ),
+            # 导航 ActionServer 只承载领域契约；它通过 trajectory/follow
+            # 调用独立控制器，不直接向车辆命令链发布消息。
+            LifecycleNode(
+                package="dg202604_runtime",
+                executable="navigation_executor",
+                name="navigation_executor",
+                namespace="",
+                parameters=common,
+                output="screen",
+            ),
+            # 任务状态唯一归属 mission_supervisor；上位机只能通过 MissionControl
+            # 提交开始/暂停/恢复/返航等意图，不能在本地维护第二套状态机。
+            LifecycleNode(
+                package="dg202604_runtime",
+                executable="mission_supervisor",
+                name="mission_supervisor",
+                namespace="",
+                parameters=common,
+                output="screen",
+            ),
         ]
     )

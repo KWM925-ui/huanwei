@@ -1,0 +1,256 @@
+<?xml version="1.0" ?>
+<!--
+  DG-202604 P1 Gazebo Sim/Fortress Ackermann world.
+
+  This is a self-contained SIL asset: no Fuel or online model lookup is
+  needed.  The vehicle dimensions match the existing P1 fixture (1.50 m x
+  0.90 m body, 0.60 m wheelbase, 0.15 m wheel radius).  Gazebo Sim owns only
+  dynamics and raw sensor topics; the ROS2 backend remains the actuator and
+  business-odometry authority.
+-->
+<sdf version="1.6">
+  <world name="p1_ackermann_fortress">
+    <physics name="1ms" type="ignored">
+      <!-- Match the simulator tick to the 20 ms controller period.  A 50 Hz
+           source still leaves two fresh samples inside the 50 ms command
+           lease, while avoiding a second, unnecessary 100 Hz DDS stream in
+           WSL SIL.  The safety chain's source-age and TTL contracts remain
+           unchanged. -->
+      <max_step_size>0.02</max_step_size>
+      <!-- Keep the source clock at real-time pace.  The command lease is
+           measured in the same simulated-time domain, so slowing the world
+           only stretches the wall-clock interval in which callbacks must
+           deliver a command and makes expiry more likely. -->
+      <real_time_update_rate>50</real_time_update_rate>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+    <plugin filename="ignition-gazebo-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="ignition-gazebo-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="ignition-gazebo-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <specular>0.25 0.25 0.25 1</specular>
+      <attenuation>
+        <range>1000</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <plane><normal>0 0 1</normal><size>100 100</size></plane>
+          </geometry>
+          <surface><friction><ode><mu>50</mu><mu2>50</mu2></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <plane><normal>0 0 1</normal><size>100 100</size></plane>
+          </geometry>
+          <material>
+            <ambient>0.55 0.58 0.60 1</ambient>
+            <diffuse>0.68 0.70 0.72 1</diffuse>
+            <specular>0.15 0.15 0.15 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="dg202604_ackermann">
+      <pose>0 0 0 0 0 0</pose>
+      <static>false</static>
+      <self_collide>false</self_collide>
+      <allow_auto_disable>false</allow_auto_disable>
+
+      <link name="base_link">
+        <pose>0 0 0.30 0 0 0</pose>
+        <inertial>
+          <mass>50.0</mass>
+          <inertia>
+            <ixx>5.0</ixx><iyy>10.0</iyy><izz>12.0</izz>
+            <ixy>0.0</ixy><ixz>0.0</ixz><iyz>0.0</iyz>
+          </inertia>
+        </inertial>
+        <collision name="chassis_collision">
+          <geometry><box><size>1.50 0.90 0.30</size></box></geometry>
+          <surface><friction><ode><mu>0.8</mu><mu2>0.8</mu2></ode></friction></surface>
+        </collision>
+        <visual name="chassis_visual">
+          <geometry><box><size>1.50 0.90 0.30</size></box></geometry>
+          <material>
+            <ambient>0.08 0.32 0.12 1</ambient>
+            <diffuse>0.12 0.65 0.20 1</diffuse>
+            <specular>0.10 0.10 0.10 1</specular>
+          </material>
+        </visual>
+        <visual name="roof_visual">
+          <pose>-0.05 0 0.20 0 0 0</pose>
+          <geometry><box><size>0.80 0.68 0.12</size></box></geometry>
+          <material>
+            <ambient>0.85 0.55 0.05 1</ambient>
+            <diffuse>1.0 0.72 0.08 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <link name="front_left_wheel_steering_link">
+        <pose>0.30 0.45 0.15 0 0 0</pose>
+        <inertial>
+          <mass>0.5</mass>
+          <inertia><ixx>0.0153</ixx><iyy>0.025</iyy><izz>0.0153</izz></inertia>
+        </inertial>
+      </link>
+      <link name="front_right_wheel_steering_link">
+        <pose>0.30 -0.45 0.15 0 0 0</pose>
+        <inertial>
+          <mass>0.5</mass>
+          <inertia><ixx>0.0153</ixx><iyy>0.025</iyy><izz>0.0153</izz></inertia>
+        </inertial>
+      </link>
+
+      <link name="front_left_wheel">
+        <pose>0.30 0.45 0.15 -1.57079632679 0 0</pose>
+        <inertial>
+          <mass>2.0</mass>
+          <inertia><ixx>0.02</ixx><iyy>0.04</iyy><izz>0.02</izz></inertia>
+        </inertial>
+        <collision name="collision">
+          <geometry><cylinder><radius>0.15</radius><length>0.08</length></cylinder></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2><fdir1>0 0 1</fdir1></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.15</radius><length>0.08</length></cylinder></geometry>
+          <material><ambient>0.03 0.03 0.03 1</ambient><diffuse>0.06 0.06 0.06 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="front_right_wheel">
+        <pose>0.30 -0.45 0.15 -1.57079632679 0 0</pose>
+        <inertial>
+          <mass>2.0</mass>
+          <inertia><ixx>0.02</ixx><iyy>0.04</iyy><izz>0.02</izz></inertia>
+        </inertial>
+        <collision name="collision">
+          <geometry><cylinder><radius>0.15</radius><length>0.08</length></cylinder></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2><fdir1>0 0 1</fdir1></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.15</radius><length>0.08</length></cylinder></geometry>
+          <material><ambient>0.03 0.03 0.03 1</ambient><diffuse>0.06 0.06 0.06 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="rear_left_wheel">
+        <pose>-0.30 0.45 0.15 -1.57079632679 0 0</pose>
+        <inertial>
+          <mass>2.0</mass>
+          <inertia><ixx>0.02</ixx><iyy>0.04</iyy><izz>0.02</izz></inertia>
+        </inertial>
+        <collision name="collision">
+          <geometry><cylinder><radius>0.15</radius><length>0.08</length></cylinder></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2><fdir1>0 0 1</fdir1></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.15</radius><length>0.08</length></cylinder></geometry>
+          <material><ambient>0.03 0.03 0.03 1</ambient><diffuse>0.06 0.06 0.06 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="rear_right_wheel">
+        <pose>-0.30 -0.45 0.15 -1.57079632679 0 0</pose>
+        <inertial>
+          <mass>2.0</mass>
+          <inertia><ixx>0.02</ixx><iyy>0.04</iyy><izz>0.02</izz></inertia>
+        </inertial>
+        <collision name="collision">
+          <geometry><cylinder><radius>0.15</radius><length>0.08</length></cylinder></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2><fdir1>0 0 1</fdir1></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.15</radius><length>0.08</length></cylinder></geometry>
+          <material><ambient>0.03 0.03 0.03 1</ambient><diffuse>0.06 0.06 0.06 1</diffuse></material>
+        </visual>
+      </link>
+
+      <joint name="front_left_wheel_steering_joint" type="revolute">
+        <parent>base_link</parent><child>front_left_wheel_steering_link</child>
+        <axis>
+          <xyz>0 0 1</xyz><use_parent_model_frame>1</use_parent_model_frame>
+          <limit><lower>-0.65</lower><upper>0.65</upper><velocity>1.0</velocity><effort>80</effort></limit>
+        </axis>
+      </joint>
+      <joint name="front_right_wheel_steering_joint" type="revolute">
+        <parent>base_link</parent><child>front_right_wheel_steering_link</child>
+        <axis>
+          <xyz>0 0 1</xyz><use_parent_model_frame>1</use_parent_model_frame>
+          <limit><lower>-0.65</lower><upper>0.65</upper><velocity>1.0</velocity><effort>80</effort></limit>
+        </axis>
+      </joint>
+      <joint name="front_left_wheel_joint" type="revolute">
+        <parent>front_left_wheel_steering_link</parent><child>front_left_wheel</child>
+        <axis><xyz>0 1 0</xyz><limit><lower>-100000</lower><upper>100000</upper><velocity>20</velocity><effort>60</effort></limit></axis>
+      </joint>
+      <joint name="front_right_wheel_joint" type="revolute">
+        <parent>front_right_wheel_steering_link</parent><child>front_right_wheel</child>
+        <axis><xyz>0 1 0</xyz><limit><lower>-100000</lower><upper>100000</upper><velocity>20</velocity><effort>60</effort></limit></axis>
+      </joint>
+      <joint name="rear_left_wheel_joint" type="revolute">
+        <parent>base_link</parent><child>rear_left_wheel</child>
+        <axis><xyz>0 1 0</xyz><limit><lower>-100000</lower><upper>100000</upper><velocity>20</velocity><effort>60</effort></limit></axis>
+      </joint>
+      <joint name="rear_right_wheel_joint" type="revolute">
+        <parent>base_link</parent><child>rear_right_wheel</child>
+        <axis><xyz>0 1 0</xyz><limit><lower>-100000</lower><upper>100000</upper><velocity>20</velocity><effort>60</effort></limit></axis>
+      </joint>
+
+      <plugin filename="ignition-gazebo-ackermann-steering-system" name="gz::sim::systems::AckermannSteering">
+        <topic>/model/dg202604_ackermann/cmd_vel</topic>
+        <odom_topic>/vehicle/gazebo/fortress/odometry</odom_topic>
+        <tf_topic>/vehicle/gazebo/fortress/tf</tf_topic>
+        <frame_id>odom</frame_id>
+        <child_frame_id>base_link</child_frame_id>
+        <left_joint>front_left_wheel_joint</left_joint>
+        <left_joint>rear_left_wheel_joint</left_joint>
+        <right_joint>front_right_wheel_joint</right_joint>
+        <right_joint>rear_right_wheel_joint</right_joint>
+        <left_steering_joint>front_left_wheel_steering_joint</left_steering_joint>
+        <right_steering_joint>front_right_wheel_steering_joint</right_steering_joint>
+        <kingpin_width>0.90</kingpin_width>
+        <steering_limit>0.65</steering_limit>
+        <wheel_base>0.60</wheel_base>
+        <wheel_separation>0.90</wheel_separation>
+        <wheel_radius>0.15</wheel_radius>
+        <min_velocity>-1.0</min_velocity>
+        <max_velocity>1.0</max_velocity>
+        <min_acceleration>-1.5</min_acceleration>
+        <max_acceleration>0.8</max_acceleration>
+        <odom_publish_frequency>50</odom_publish_frequency>
+      </plugin>
+
+      <plugin filename="ignition-gazebo-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+        <topic>/vehicle/gazebo/fortress/joint_states</topic>
+        <update_rate>50</update_rate>
+        <joint_name>front_left_wheel_steering_joint</joint_name>
+        <joint_name>front_right_wheel_steering_joint</joint_name>
+        <joint_name>front_left_wheel_joint</joint_name>
+        <joint_name>front_right_wheel_joint</joint_name>
+        <joint_name>rear_left_wheel_joint</joint_name>
+        <joint_name>rear_right_wheel_joint</joint_name>
+      </plugin>
+
+      <plugin filename="ignition-gazebo-odometry-publisher-system" name="ignition::gazebo::systems::OdometryPublisher">
+        <odom_frame>world</odom_frame>
+        <robot_base_frame>base_link</robot_base_frame>
+        <odom_topic>/vehicle/gazebo/truth/odometry</odom_topic>
+        <tf_topic>/vehicle/gazebo/fortress/truth_tf</tf_topic>
+        <dimensions>2</dimensions>
+        <odom_publish_frequency>50</odom_publish_frequency>
+      </plugin>
+    </model>
+  </world>
+</sdf>

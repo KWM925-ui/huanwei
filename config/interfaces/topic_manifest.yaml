@@ -401,7 +401,9 @@ endpoints:
     association_cache_window_ms: 200
     sample_timing_sidecar: sensors/sample_timing
     bindings:
-      P1: {publisher: gazebo_wheel_odometry_sensor_pc, transport: p1_pc_local_dds}
+      # P1 Gazebo's vehicle backend integrates the registered joint-state
+      # source and publishes this raw odometry. It is not world-pose truth.
+      P1: {publisher: sim_vehicle_backend, transport: p1_pc_local_dds}
       P2: {publisher: gazebo_wheel_odometry_sensor_pc, transport: p2_pc_to_j6_odometry}
       P3: {publisher: wheel_odometry_driver_j6, transport: p3_j6_local_dds}
 
@@ -556,9 +558,9 @@ endpoints:
     consumers: [command_arbiter]
     qos_profile: vehicle_command_candidate
     bindings:
-      P1: {publisher: registered_candidate_sources_pc, transport: p1_pc_local_dds}
-      P2: {publisher: registered_candidate_sources_j6, transport: p2_j6_local_dds}
-      P3: {publisher: registered_candidate_sources_j6, transport: p3_j6_local_dds}
+      P1: {publisher: trajectory_controller, transport: p1_pc_local_dds}
+      P2: {publisher: trajectory_controller, transport: p2_j6_local_dds}
+      P3: {publisher: trajectory_controller, transport: p3_j6_local_dds}
 
   - id: vehicle_command_selected
     implementation_status: IMPLEMENTED_P0
@@ -863,7 +865,10 @@ endpoints:
     consumers: [localization, planners, target_localizer, safety_monitor, evaluator]
     qos_profile: tf_dynamic_standard
     bindings:
-      P1: {publisher: registered_tf_edge_publishers_pc, transport: p1_pc_local_dds}
+      P1:
+        publisher: registered_tf_edge_publishers_pc
+        transport: p1_pc_local_dds
+        observed_publisher_aliases: [state_estimator_pc, localization_boundary_pc]
       P2:
         publisher: registered_tf_edge_publishers_j6
         transport: p2_j6_local_dds
@@ -895,8 +900,19 @@ endpoints:
     consumers: [all_business_nodes_in_P1_and_P2]
     qos_profile: clock_standard
     bindings:
-      P1: {publisher: gazebo_sim_clock_pc, transport: p1_pc_local_dds, required: true}
-      P2: {publisher: gazebo_sim_clock_pc, transport: p2_pc_to_j6_hil, required: true}
+      # gazebo_sim_clock_pc is the deployment role. Gazebo publishes
+      # through its external ROS process, whose concrete node name is
+      # gazebo; keep that mapping explicit for graph evidence audits.
+      P1:
+        publisher: gazebo_sim_clock_pc
+        observed_publisher_aliases: [gazebo]
+        transport: p1_pc_local_dds
+        required: true
+      P2:
+        publisher: gazebo_sim_clock_pc
+        observed_publisher_aliases: [gazebo]
+        transport: p2_pc_to_j6_hil
+        required: true
       P3: {publisher: none, transport: p3_j6_local_dds, required: false, forbidden: true}
 
 rpc_endpoint_defaults:
@@ -1028,9 +1044,8 @@ rpc_endpoints:
         response_routes: [p3_j6_to_operator_gateway]
 
   - id: get_mission_plan
-    implementation_status: DEFERRED_BATCH_2
-    deferred_reason: immutable_plan_store_service_idl_scheduled_after_p0_core_interfaces
-    target_gate: BEFORE_PLAN_STORE_IMPLEMENTATION
+    # IDL 已落地；只读 server 和 fixture 装载仍是后续 runtime 增量。
+    implementation_status: IMPLEMENTED_P0
     name: mission/plan/get
     kind: service
     type: dg202604_interfaces/srv/GetMissionPlan
@@ -1119,6 +1134,23 @@ rpc_endpoints:
       P1: {server: navigation_executor_pc, client_routes: [p1_pc_local_dds]}
       P2: {server: navigation_executor_j6, client_routes: [p2_j6_local_dds]}
       P3: {server: navigation_executor_j6, client_routes: [p3_j6_local_dds]}
+
+  - id: follow_trajectory
+    implementation_status: IMPLEMENTED_P1
+    deferred_reason: null
+    target_gate: BEFORE_NAVIGATION_EXECUTOR_IMPLEMENTATION
+    name: trajectory/follow
+    kind: action
+    type: dg202604_interfaces/action/FollowTrajectory
+    server_authority: trajectory_controller
+    clients: [navigation_executor]
+    qos_profile: action_default
+    internal_only: true
+    carries_vehicle_command: false
+    bindings:
+      P1: {server: trajectory_controller_pc, client_routes: [p1_pc_local_dds]}
+      P2: {server: trajectory_controller_j6, client_routes: [p2_j6_local_dds]}
+      P3: {server: trajectory_controller_j6, client_routes: [p3_j6_local_dds]}
 
   - id: execute_coverage
     implementation_status: DEFERRED_BATCH_2

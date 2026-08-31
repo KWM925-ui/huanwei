@@ -1,0 +1,11 @@
+# 已校验且不可变的任务计划；计划内容不能在执行中原地修改。
+dg202604_interfaces/SchemaVersion schema_version
+unique_identifier_msgs/UUID plan_id
+uint64 revision
+string<=128 plan_hash
+string<=128 source_text_hash
+dg202604_interfaces/MapRef map
+string<=64 policy_version
+dg202604_interfaces/MissionStep[<=128] steps
+dg202604_interfaces/MissionEdge[<=256] edges
+dg202604_interfaces/EvidenceRef[<=16] evidence_refs

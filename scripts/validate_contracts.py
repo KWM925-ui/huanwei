@@ -21,6 +21,7 @@ except ImportError as exc:  # pragma: no cover - environment diagnostic
 PROFILES = {"P1", "P2", "P3"}
 TEST_PROFILES = {"P1", "P2", "P3", "SUB"}
 IMPLEMENTED = "IMPLEMENTED_P0"
+IMPLEMENTED_P1 = "IMPLEMENTED_P1"
 DEFERRED = "DEFERRED_BATCH_2"
 TEST_ID_PATTERN = re.compile(r"\bT-[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*-\d{2}\b")
 CASE_ID_PATTERN = re.compile(r"^(?:P[123]|SUB)-[A-Z0-9]+(?:-[A-Z0-9]+)*-\d{2}$")
@@ -65,7 +66,9 @@ class ContractValidator:
 
     def validate_interfaces(self) -> set[str]:
         package = self.root / "src/dg202604_interfaces"
-        kinds = {"msg": 59, "srv": 4, "action": 1}
+        # FollowTrajectory 是 P1 新增的内部 Action；数量必须和 CMake/接口
+        # 清单同时冻结，防止只改一处导致后续门禁失真。
+        kinds = {"msg": 67, "srv": 5, "action": 5}
         relative_files: set[str] = set()
         type_names: set[str] = set()
 
@@ -254,6 +257,192 @@ class ContractValidator:
             ):
                 if declaration not in result_declarations:
                     self.error(f"{execute_path.relative_to(self.root)} result: missing exact field {declaration}")
+
+        # 三个领域 Action 先冻结 wire contract；执行器和 adapter 仍可保持 deferred。
+        # 这里检查完整的三段 schema，防止实现阶段悄悄删掉身份、地图版本或安全终态。
+        domain_action_specs = {
+            "action/NavigateToPose.action": {
+                "goal": {
+                    "dg202604_interfaces/RequestContext request",
+                    "unique_identifier_msgs/UUID mission_id",
+                    "unique_identifier_msgs/UUID step_id",
+                    "unique_identifier_msgs/UUID task_id",
+                    "dg202604_interfaces/MissionPlanRef mission_plan",
+                    "dg202604_interfaces/MapRef map",
+                    "dg202604_interfaces/NavigateStep step",
+                },
+                "result": {
+                    "uint8 outcome",
+                    "dg202604_interfaces/ResultStatus status",
+                    "bool has_final_pose",
+                    "geometry_msgs/PoseStamped final_pose",
+                    "bool has_error_metrics",
+                    "float32 position_error_m",
+                    "float32 yaw_error_rad",
+                    "float32 path_length_m",
+                    "uint32 replan_count",
+                    "uint32 attempt_count",
+                    "dg202604_interfaces/EvidenceRef[<=8] evidence_refs",
+                },
+                "feedback": {
+                    "uint8 phase",
+                    "float32 progress",
+                    "float32 distance_remaining_m",
+                    "uint32 replan_count",
+                    "bool degraded",
+                    "dg202604_interfaces/ResultCode latest_event",
+                },
+                "result_constants": {
+                    "COMPLETED": 1,
+                    "PARTIALLY_COMPLETED": 2,
+                    "UNREACHABLE": 3,
+                    "CANCELED": 4,
+                    "STOPPED": 5,
+                    "SAFETY_STOPPED": 6,
+                    "FAILED": 7,
+                },
+                "feedback_constants": {
+                    "PHASE_APPROACHING": 1,
+                    "PHASE_TRACKING": 2,
+                    "PHASE_FINAL_ALIGN": 3,
+                    "PHASE_BLOCKED": 4,
+                    "PHASE_STOPPING": 5,
+                },
+            },
+            "action/ExecuteCoverage.action": {
+                "goal": {
+                    "dg202604_interfaces/RequestContext request",
+                    "unique_identifier_msgs/UUID mission_id",
+                    "unique_identifier_msgs/UUID step_id",
+                    "unique_identifier_msgs/UUID task_id",
+                    "dg202604_interfaces/MissionPlanRef mission_plan",
+                    "dg202604_interfaces/MapRef map",
+                    "dg202604_interfaces/CoverageCleanStep step",
+                },
+                "result": {
+                    "uint8 outcome",
+                    "dg202604_interfaces/ResultStatus status",
+                    "float32 target_area_m2",
+                    "float32 completed_area_m2",
+                    "float32 reachable_area_m2",
+                    "float32 omitted_area_m2",
+                    "float32 duplicated_area_m2",
+                    "dg202604_interfaces/IncompleteMissionArea[<=64] incomplete_areas",
+                    "uint32 attempt_count",
+                    "dg202604_interfaces/EvidenceRef[<=8] evidence_refs",
+                },
+                "feedback": {
+                    "uint8 phase",
+                    "float32 progress",
+                    "float32 target_area_m2",
+                    "float32 completed_area_m2",
+                    "float32 reachable_area_m2",
+                    "float32 omitted_area_m2",
+                    "float32 duplicated_area_m2",
+                    "string<=64 current_partition_id",
+                    "uint32 replan_count",
+                    "bool degraded",
+                    "dg202604_interfaces/ResultCode latest_event",
+                },
+                "result_constants": {
+                    "COMPLETED": 1,
+                    "PARTIALLY_COMPLETED": 2,
+                    "UNREACHABLE": 3,
+                    "CANCELED": 4,
+                    "STOPPED": 5,
+                    "SAFETY_STOPPED": 6,
+                    "FAILED": 7,
+                },
+                "feedback_constants": {
+                    "PHASE_PLANNING": 1,
+                    "PHASE_APPROACHING": 2,
+                    "PHASE_COVERING": 3,
+                    "PHASE_VERIFYING": 4,
+                    "PHASE_STOPPING": 5,
+                },
+            },
+            "action/CleanTarget.action": {
+                "goal": {
+                    "dg202604_interfaces/RequestContext request",
+                    "unique_identifier_msgs/UUID mission_id",
+                    "unique_identifier_msgs/UUID step_id",
+                    "unique_identifier_msgs/UUID task_id",
+                    "dg202604_interfaces/MissionPlanRef mission_plan",
+                    "dg202604_interfaces/MapRef map",
+                    "dg202604_interfaces/CleanTargetStep step",
+                },
+                "result": {
+                    "uint8 outcome",
+                    "dg202604_interfaces/ResultStatus status",
+                    "bool has_verification_id",
+                    "unique_identifier_msgs/UUID verification_id",
+                    "uint8 verification_outcome",
+                    "uint32 attempt_count",
+                    "dg202604_interfaces/EvidenceRef[<=8] evidence_refs",
+                },
+                "feedback": {
+                    "uint8 phase",
+                    "float32 progress",
+                    "uint32 retry_count",
+                    "bool has_verification_id",
+                    "unique_identifier_msgs/UUID verification_id",
+                    "uint8 verification_outcome",
+                    "dg202604_interfaces/ResultCode latest_event",
+                },
+                "result_constants": {
+                    "CLEANED": 1,
+                    "PARTIALLY_COMPLETED": 2,
+                    "INCONCLUSIVE": 3,
+                    "RETRY_EXHAUSTED": 4,
+                    "CANCELED": 5,
+                    "STOPPED": 6,
+                    "SAFETY_STOPPED": 7,
+                    "UNREACHABLE": 8,
+                    "FAILED": 9,
+                    "VERIFICATION_INCONCLUSIVE": 0,
+                    "VERIFICATION_VERIFIED": 1,
+                    "VERIFICATION_FAILED": 2,
+                },
+                "feedback_constants": {
+                    "PHASE_APPROACHING": 1,
+                    "PHASE_CLEANING": 2,
+                    "PHASE_VERIFYING": 3,
+                    "PHASE_STOPPING": 4,
+                },
+            },
+        }
+        # FollowTrajectory 与 NavigateToPose 共用完全相同的身份、地图、结果
+        # 和反馈 schema；它是内部边界，不另造一份容易漂移的重复定义。
+        domain_action_specs["action/FollowTrajectory.action"] = {
+            **domain_action_specs["action/NavigateToPose.action"]
+        }
+        for relative_path, spec in domain_action_specs.items():
+            action_path = package / relative_path
+            if not action_path.exists():
+                self.error(f"IDL action missing: {relative_path}")
+                continue
+            sections = action_path.read_text(encoding="utf-8").split("---")
+            if len(sections) != 3:
+                self.error(f"{relative_path}: action must have goal/result/feedback sections")
+                continue
+            section_names = ("goal", "result", "feedback")
+            for section, section_name in zip(sections, section_names):
+                actual = self.idl_declarations(section)
+                expected = spec[section_name]
+                if actual != expected:
+                    self.error(
+                        f"{relative_path} {section_name}: exact schema drifted; "
+                        f"missing={sorted(expected - actual)}, extra={sorted(actual - expected)}"
+                    )
+            for section_name in ("result_constants", "feedback_constants"):
+                section_index = 1 if section_name == "result_constants" else 2
+                actual = self.idl_constants(sections[section_index])
+                expected = spec[section_name]
+                if actual != expected:
+                    self.error(
+                        f"{relative_path} {section_name}: constants drifted; "
+                        f"expected={expected}, actual={actual}"
+                    )
 
         for relative_path in (
             "msg/MissionStepResult.msg",
@@ -1176,7 +1365,7 @@ class ContractValidator:
         for endpoint in endpoints:
             identity = endpoint.get("id", "unknown")
             status = endpoint.get("implementation_status")
-            if status not in {IMPLEMENTED, DEFERRED}:
+            if status not in {IMPLEMENTED, IMPLEMENTED_P1, DEFERRED}:
                 self.error(f"{group} {identity}: invalid implementation_status {status}")
             if endpoint.get("qos_profile") not in qos_profiles:
                 self.error(f"{group} {identity}: unresolved QoS {endpoint.get('qos_profile')}")
@@ -1188,7 +1377,7 @@ class ContractValidator:
                     self.error(f"{group} {identity}: unresolved transport {transport}")
 
             type_name = endpoint.get("type", "")
-            if status == IMPLEMENTED and type_name.startswith("dg202604_interfaces/"):
+            if status in {IMPLEMENTED, IMPLEMENTED_P1} and type_name.startswith("dg202604_interfaces/"):
                 if type_name not in interface_types:
                     self.error(f"{group} {identity}: implemented type does not exist: {type_name}")
             if status == DEFERRED:

@@ -209,6 +209,30 @@ VEHICLE_GEAR_DRIVE = 3
 VEHICLE_GEAR_REVERSE = 4
 
 
+class VehicleLeaseExpiryAction(Enum):
+    """授权车辆命令租约到期后，backend 允许采取的两种动作。"""
+
+    RETIRE_CONFIRMED_STOP = "RETIRE_CONFIRMED_STOP"
+    ENTER_STOPPING = "ENTER_STOPPING"
+
+
+def vehicle_lease_expiry_action(
+    *,
+    longitudinal_mode: int,
+    stopped_confirmed: bool,
+) -> VehicleLeaseExpiryAction:
+    """区分保护性 STOP 的正常退休与运动命令的失效停车。
+
+    STOP 只有在 backend 已从其注册状态源确认车辆静止后，才可以在
+    租约到期时保持健康 READY。运动命令以及尚未确认静止的 STOP 都
+    必须进入 fail-closed 的 STOPPING，不能借由租约到期静默重新使能。
+    """
+
+    if longitudinal_mode == VEHICLE_MODE_STOP and stopped_confirmed:
+        return VehicleLeaseExpiryAction.RETIRE_CONFIRMED_STOP
+    return VehicleLeaseExpiryAction.ENTER_STOPPING
+
+
 @dataclass(frozen=True)
 class VehicleCommandValues:
     valid_fields: int
@@ -472,6 +496,41 @@ class WatchdogSnapshot:
     tripped: bool
     last_input_steady_ns: int | None
     trip_count: int
+
+
+class HeartbeatStartupGate:
+    """在运行期 watchdog 武装前确认 backend 心跳已经稳定。
+
+    资格窗口不会延长运行期 timeout。任一达到 ``max_gap_ns`` 的启动
+    间隔或 steady clock 回退都会清空资格；调用方一旦允许执行器 active，
+    应绕过资格等待并立即武装真正的 ``ExecutorWatchdog``。
+    """
+
+    def __init__(self, qualification_ns: int, max_gap_ns: int) -> None:
+        _require_positive(qualification_ns, "qualification_ns")
+        _require_positive(max_gap_ns, "max_gap_ns")
+        self.qualification_ns = qualification_ns
+        self.max_gap_ns = max_gap_ns
+        self._first_input_ns: int | None = None
+        self._last_input_ns: int | None = None
+
+    def observe(self, now_steady_ns: int) -> bool:
+        _require_nonnegative(now_steady_ns, "now_steady_ns")
+        if (
+            self._last_input_ns is None
+            or now_steady_ns <= self._last_input_ns
+            or now_steady_ns - self._last_input_ns >= self.max_gap_ns
+        ):
+            self._first_input_ns = now_steady_ns
+            self._last_input_ns = now_steady_ns
+            return False
+        self._last_input_ns = now_steady_ns
+        assert self._first_input_ns is not None
+        return now_steady_ns - self._first_input_ns >= self.qualification_ns
+
+    def reset(self) -> None:
+        self._first_input_ns = None
+        self._last_input_ns = None
 
 
 class ExecutorWatchdog:

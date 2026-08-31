@@ -8,6 +8,7 @@ or stale evidence is deliberately treated as a denial.
 
 from __future__ import annotations
 
+import threading
 import uuid
 
 import rclpy
@@ -25,8 +26,11 @@ from dg202604_interfaces.msg import (
     WorkDeviceState,
 )
 from dg202604_interfaces.srv import ResetSafety
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.clock import Clock, ClockType
+from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.lifecycle import TransitionCallbackReturn
+from rosgraph_msgs.msg import Clock as ClockMessage
 from std_msgs.msg import Bool, UInt64
 
 from ..core.backend import MotionLimitValues, SessionEpoch, WorkLimitValues
@@ -44,10 +48,14 @@ from ..core.safety import (
     evaluate_safety,
 )
 from .common import (
+    duration_to_ns,
+    clock_qos,
+    freshness_time_quality_valid,
     set_context,
     set_freshness,
     set_result,
     stream_qos,
+    time_from_msg,
     time_to_msg,
     uuid_from_msg,
     uuid_to_msg,
@@ -56,15 +64,16 @@ from .common import (
 from .p1_03_base import P103LifecycleNode
 from .safety_ros import (
     CLOCK_STATUS_QOS,
-    HAZARD_STATE_QOS,
-    LOCALIZATION_STATE_QOS,
-    OBSTACLE_STATE_QOS,
+    HAZARD_STATE_LATEST_QOS,
+    LOCALIZATION_STATE_LATEST_QOS,
+    OBSTACLE_STATE_LATEST_QOS,
     SAFETY_PERMIT_QOS,
     TRANSPORT_SESSION_QOS,
-    VEHICLE_STATE_QOS,
-    WORK_STATE_QOS,
+    VEHICLE_STATE_LATEST_QOS,
+    WORK_STATE_LATEST_QOS,
     ReceivedMessage,
     capture,
+    healthy_vehicle_state_can_wait_for_clock,
 )
 
 
@@ -74,15 +83,53 @@ class SafetyMonitorNode(P103LifecycleNode):
     def __init__(self) -> None:
         super().__init__("safety_monitor")
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
+        # 多路状态流、看门狗心跳和 20 ms 评估定时器必须可以被 executor
+        # 公平调度。RLock 保证一次评估看到原子证据集合，session 清理、锁存
+        # 和 reset 不能与输入回调交错；它不缓存或延长任何消息的新鲜度。
+        self._state_lock = threading.RLock()
+        # 所有证据输入共享一个互斥组。每个回调都要取得同一把
+        # ``_state_lock``；若使用可重入组，多个高频 DDS 回调可能同时占满
+        # executor 工作线程并在锁上排队，反而让 lifecycle 服务和评估 timer
+        # 长时间得不到调度。输入串行化不改变新鲜度或 fail-closed 语义，
+        # timer/service 仍由各自独立组公平执行。
+        self._input_callback_group = MutuallyExclusiveCallbackGroup()
+        self._tick_callback_group = MutuallyExclusiveCallbackGroup()
+        self._publish_callback_group = MutuallyExclusiveCallbackGroup()
+        # 原始 /clock 只用于记录已经收到的权威仿真时间。安全评估仍由
+        # steady timer 驱动，避免把每个物理步都放大成 permit 发布。
+        self._clock_callback_group = MutuallyExclusiveCallbackGroup()
+        self._service_callback_group = MutuallyExclusiveCallbackGroup()
         self._publisher = None
         self._state_publisher = None
         self._service = None
         self._timer = None
-        self._subscriptions = []
+        self._publish_timer = None
+        # 安全评估只在 state_lock 内构造不可变消息；DDS 发布在锁外完成。
+        # 生命周期清理使用同一把 I/O 锁，避免发布器销毁与发布并发。
+        self._publisher_io_lock = threading.Lock()
+        self._publish_lock = threading.Lock()
+        self._pending_outputs = None
+        # 领域订阅不能复用 rclpy.Node 的内部 ``_subscriptions`` 列表。
+        # Node 依靠该列表把 DDS 实体交给 executor 调度。
+        self._domain_subscriptions = []
         self._evidence: dict[str, ReceivedMessage] = {}
+        # vehicle/state 与 /clock 分属不同 DDS topic。只允许一条健康、
+        # 当前 session/backend 身份匹配的未来帧等待本地时钟追上；等待期间
+        # 正式证据仍是上一帧或缺失，steady receipt age 与源 TTL 均不延长。
+        self._future_healthy_vehicle_state: ReceivedMessage | None = None
         self._watchdog_trips = {"vehicle": 0, "work": 0}
-        self._vehicle_watchdog_active: bool | None = None
-        self._work_watchdog_active: bool | None = None
+        # 这两个布尔值表示“执行器当前是否动作”，不是“看门狗是否健康”。
+        # 车辆停止或清扫机构关闭时它们自然为 False，不能因此拒绝安全许可。
+        self._vehicle_executor_active: bool | None = None
+        self._work_executor_enabled: bool | None = None
+        # P1 看门狗话题使用 std_msgs，没有生产者时间戳；用本地接收时间
+        # 限制心跳有效期，再结合 trip 计数判断看门狗是否已经跳闸。
+        self._watchdog_received_steady_ns: dict[str, int | None] = {
+            "vehicle": None,
+            "work": None,
+            "vehicle_trips": None,
+            "work_trips": None,
+        }
         self._sequence = 0
         self._lease_id = uuid.uuid4()
         self._registry = SafetyLatchRegistry(
@@ -96,12 +143,31 @@ class SafetyMonitorNode(P103LifecycleNode):
         # real backend later supplies measured capabilities, but it cannot
         # widen this monitor's safety decision implicitly.
         self._motion_limits = MotionLimitValues(63, 1.0, 0.5, 0.8, 1.5, 0.65, 1.0)
-        self._work_limits = WorkLimitValues(2, False, 0, 1.0, 0.0, 0.0, True, 1)
+        self._work_limits = WorkLimitValues(
+            2,
+            True,
+            (1 << 0) | (1 << 1),
+            1.0,
+            0.0,
+            0.0,
+            True,
+            1,
+        )
         self._last_state: SafetyState | None = None
         self._last_decision = SafetyDecision(False, "SAFETY", 6, "safety monitor not active")
         self._last_permit = SafetyPermitValues(
             PERMIT_DENY, self._motion_limits, self._work_limits, ()
         )
+        # 仅在运行期首次从 ALLOW 转为 DENY 时记录一帧证据。
+        # 启动阶段缺少证据的正常 DENY 不记录，避免掩盖真正的运行期抖动。
+        self._has_published_allow = False
+        self._runtime_denial_diagnostic_keys: set[tuple[str, int, str]] = set()
+        self._runtime_denial_diagnostic_failed = False
+        self._latest_sim_clock_ns = 0
+        # /clock 与 steady timer 属于不同 callback group。记录最近一次由
+        # clock 触发的评估，避免 timer 调度空洞让 permit 源时间跨过 75 ms。
+        # 评估仍走同一个 _tick_locked，频率上限只是调度补偿，不延长租约。
+        self._last_clock_evaluation_steady_ns = 0
 
     def _configure_component(self) -> None:
         self._publisher = self.create_lifecycle_publisher(
@@ -110,140 +176,269 @@ class SafetyMonitorNode(P103LifecycleNode):
         self._state_publisher = self.create_lifecycle_publisher(
             SafetyState, "safety/state", stream_qos(depth=1)
         )
-        self._service = self.create_service(ResetSafety, "safety/reset", self._on_reset)
-        self._subscriptions = [
+        self._service = self.create_service(
+            ResetSafety,
+            "safety/reset",
+            self._on_reset,
+            callback_group=self._service_callback_group,
+        )
+        self._domain_subscriptions = [
+            self.create_subscription(
+                ClockMessage,
+                "/clock",
+                self._on_sim_clock,
+                clock_qos(),
+                callback_group=self._clock_callback_group,
+            ),
             self.create_subscription(
                 TransportSessionState, "transport/session_state", self._on_session_input,
                 TRANSPORT_SESSION_QOS,
+                callback_group=self._input_callback_group,
             ),
             self.create_subscription(
-                ClockStatus, "system/clock_status", self._on_clock, CLOCK_STATUS_QOS
+                ClockStatus,
+                "system/clock_status",
+                self._on_clock,
+                CLOCK_STATUS_QOS,
+                callback_group=self._input_callback_group,
             ),
             self.create_subscription(
-                VehicleState, "vehicle/state", self._on_vehicle, VEHICLE_STATE_QOS
+                VehicleState,
+                "vehicle/state",
+                self._on_vehicle,
+                VEHICLE_STATE_LATEST_QOS,
+                callback_group=self._input_callback_group,
             ),
             self.create_subscription(
-                WorkDeviceState, "work/state", self._on_work, WORK_STATE_QOS
+                WorkDeviceState,
+                "work/state",
+                self._on_work,
+                WORK_STATE_LATEST_QOS,
+                callback_group=self._input_callback_group,
             ),
             self.create_subscription(
                 LocalizationState, "localization/state", self._on_localization,
-                LOCALIZATION_STATE_QOS,
+                LOCALIZATION_STATE_LATEST_QOS,
+                callback_group=self._input_callback_group,
             ),
             self.create_subscription(
                 ObstacleTrackArray, "environment/obstacles", self._on_obstacles,
-                OBSTACLE_STATE_QOS,
+                OBSTACLE_STATE_LATEST_QOS,
+                callback_group=self._input_callback_group,
             ),
             self.create_subscription(
-                HazardArray, "environment/hazards", self._on_hazards, HAZARD_STATE_QOS
+                HazardArray,
+                "environment/hazards",
+                self._on_hazards,
+                HAZARD_STATE_LATEST_QOS,
+                callback_group=self._input_callback_group,
             ),
             self.create_subscription(
                 Bool, "sim/executor/vehicle_active", self._on_vehicle_watchdog,
                 stream_qos(depth=1),
+                callback_group=self._input_callback_group,
             ),
             self.create_subscription(
                 Bool, "sim/executor/work_enabled", self._on_work_watchdog,
                 stream_qos(depth=1),
+                callback_group=self._input_callback_group,
             ),
             self.create_subscription(
                 UInt64, "sim/executor/vehicle_watchdog_trips", self._on_vehicle_trips,
                 stream_qos(depth=1),
+                callback_group=self._input_callback_group,
             ),
             self.create_subscription(
                 UInt64, "sim/executor/work_watchdog_trips", self._on_work_trips,
                 stream_qos(depth=1),
+                callback_group=self._input_callback_group,
             ),
         ]
-        self._timer = self.create_timer(0.02, self._tick, clock=self._steady_clock)
+        self._timer = self.create_timer(
+            0.02,
+            self._tick,
+            clock=self._steady_clock,
+            callback_group=self._tick_callback_group,
+        )
+        # DDS 序列化可能短暂阻塞几十毫秒，不能让它占住安全评估 timer。
+        # 这里只保留最新快照；旧 permit 不能排队“续命”，下一次刷新会替换它。
+        self._publish_timer = self.create_timer(
+            0.005,
+            self._flush_pending_outputs,
+            clock=self._steady_clock,
+            callback_group=self._publish_callback_group,
+        )
 
     def _cleanup_component(self) -> None:
         self._active = False
         if self._timer is not None:
             self.destroy_timer(self._timer)
             self._timer = None
-        for subscription in self._subscriptions:
+        if self._publish_timer is not None:
+            self.destroy_timer(self._publish_timer)
+            self._publish_timer = None
+        for subscription in self._domain_subscriptions:
             self.destroy_subscription(subscription)
-        self._subscriptions = []
-        for entity in (self._publisher, self._state_publisher, self._service):
-            if entity is None:
-                continue
-            try:
-                if entity is self._service:
-                    self.destroy_service(entity)
-                elif entity is self._publisher or entity is self._state_publisher:
-                    self.destroy_publisher(entity)
-            except Exception:  # noqa: BLE001 - cleanup must be best effort
-                pass
+        self._domain_subscriptions = []
+        with self._publisher_io_lock:
+            for entity in (self._publisher, self._state_publisher, self._service):
+                if entity is None:
+                    continue
+                try:
+                    if entity is self._service:
+                        self.destroy_service(entity)
+                    elif entity is self._publisher or entity is self._state_publisher:
+                        self.destroy_publisher(entity)
+                except Exception:  # noqa: BLE001 - cleanup must be best effort
+                    pass
+        with self._publish_lock:
+            self._pending_outputs = None
         self._publisher = None
         self._state_publisher = None
         self._service = None
         self._clear_evidence()
 
     def _before_activate(self) -> None:
-        self._clear_evidence()
-        self._sequence = 0
-        self._registry = SafetyLatchRegistry(
-            ("authorized_operator_gateway", "maintenance_gateway")
-        )
-        self._refresh_estop_parameters()
+        with self._state_lock:
+            self._clear_evidence()
+            self._sequence = 0
+            self._registry = SafetyLatchRegistry(
+                ("authorized_operator_gateway", "maintenance_gateway")
+            )
+            self._refresh_estop_parameters()
 
     def _session_changed(self, epoch: SessionEpoch | None) -> None:
-        self._clear_evidence(keep_session=True)
-        self._lease_id = uuid.uuid4()
-        self._registry = SafetyLatchRegistry(
-            ("authorized_operator_gateway", "maintenance_gateway")
-        )
+        with self._state_lock:
+            self._clear_evidence(keep_session=True)
+            self._lease_id = uuid.uuid4()
+            self._registry = SafetyLatchRegistry(
+                ("authorized_operator_gateway", "maintenance_gateway")
+            )
 
     def _clear_evidence(self, *, keep_session: bool = False) -> None:
-        self._evidence.clear()
-        self._watchdog_trips = {"vehicle": 0, "work": 0}
-        self._vehicle_watchdog_active = None
-        self._work_watchdog_active = None
-        if not keep_session:
-            self._last_state = None
+        with self._state_lock:
+            self._evidence.clear()
+            self._latest_sim_clock_ns = 0
+            self._last_clock_evaluation_steady_ns = 0
+            self._future_healthy_vehicle_state = None
+            self._watchdog_trips = {"vehicle": 0, "work": 0}
+            self._vehicle_executor_active = None
+            self._work_executor_enabled = None
+            for key in self._watchdog_received_steady_ns:
+                self._watchdog_received_steady_ns[key] = None
+            self._has_published_allow = False
+            self._runtime_denial_diagnostic_keys.clear()
+            self._runtime_denial_diagnostic_failed = False
+            if not keep_session:
+                self._last_state = None
 
     def _capture_input(self, message: object) -> ReceivedMessage:
+        # 真实节点优先使用独立 /clock 观察值；无 ROS executor 的纯逻辑
+        # 测试夹具可能只提供 ros_now_ns，因此保留同一语义的安全回退。
+        current_clock = getattr(self, "_current_sim_clock_ns", None)
+        received_ros_ns = (
+            current_clock() if callable(current_clock) else self.ros_now_ns
+        )
         return capture(
             message,
-            received_ros_ns=self.ros_now_ns,
+            received_ros_ns=received_ros_ns,
             received_steady_ns=self.steady_now_ns,
         )
 
     def _on_session_input(self, message: TransportSessionState) -> None:
-        self._evidence["session"] = self._capture_input(message)
+        with self._state_lock:
+            self._evidence["session"] = self._capture_input(message)
 
     def _on_clock(self, message: ClockStatus) -> None:
-        self._evidence["clock"] = self._capture_input(message)
+        with self._state_lock:
+            self._evidence["clock"] = self._capture_input(message)
+
+    def _on_sim_clock(self, message: ClockMessage) -> None:
+        """保存仿真时间，并在受限频率内补做一次安全评估。"""
+
+        stamp_ns = int(message.clock.sec) * 1_000_000_000 + int(message.clock.nanosec)
+        if stamp_ns < 0:
+            return
+        now_steady_ns = self.steady_now_ns
+        evaluate_now = False
+        with self._state_lock:
+            self._latest_sim_clock_ns = stamp_ns
+            if (
+                now_steady_ns - self._last_clock_evaluation_steady_ns
+                >= 15_000_000
+            ):
+                self._last_clock_evaluation_steady_ns = now_steady_ns
+                evaluate_now = True
+        if evaluate_now:
+            # 复用正式评估/发布队列，不在 /clock 回调内执行 DDS I/O；
+            # 缺失、过期或身份错误仍由 _evaluate() 产生 DENY。
+            self._tick()
 
     def _on_vehicle(self, message: VehicleState) -> None:
-        self._evidence["vehicle"] = self._capture_input(message)
+        with self._state_lock:
+            received = self._capture_input(message)
+            if self._vehicle_state_can_wait_for_clock(received):
+                pending = self._future_healthy_vehicle_state
+                if pending is None or time_from_msg(
+                    received.message.freshness.generated_stamp
+                ) < time_from_msg(pending.message.freshness.generated_stamp):
+                    # 保留最早可晋升帧，连续 future 帧不能不断把等待点推后。
+                    self._future_healthy_vehicle_state = received
+                return
+            # 故障、身份变化、时间质量异常和普通当前帧都必须立即生效。
+            # 特别是非健康 future 帧不能等待一个 /clock 步长后才停车。
+            self._future_healthy_vehicle_state = None
+            self._evidence["vehicle"] = received
 
     def _on_work(self, message: WorkDeviceState) -> None:
-        self._evidence["work"] = self._capture_input(message)
+        with self._state_lock:
+            self._evidence["work"] = self._capture_input(message)
 
     def _on_localization(self, message: LocalizationState) -> None:
-        self._evidence["localization"] = self._capture_input(message)
+        with self._state_lock:
+            self._evidence["localization"] = self._capture_input(message)
 
     def _on_obstacles(self, message: ObstacleTrackArray) -> None:
-        self._evidence["obstacles"] = self._capture_input(message)
+        with self._state_lock:
+            self._evidence["obstacles"] = self._capture_input(message)
 
     def _on_hazards(self, message: HazardArray) -> None:
-        self._evidence["hazards"] = self._capture_input(message)
+        with self._state_lock:
+            self._evidence["hazards"] = self._capture_input(message)
 
     def _on_vehicle_watchdog(self, message: Bool) -> None:
-        self._vehicle_watchdog_active = bool(message.data)
+        with self._state_lock:
+            self._vehicle_executor_active = bool(message.data)
+            self._watchdog_received_steady_ns["vehicle"] = self.steady_now_ns
 
     def _on_work_watchdog(self, message: Bool) -> None:
-        self._work_watchdog_active = bool(message.data)
+        with self._state_lock:
+            self._work_executor_enabled = bool(message.data)
+            self._watchdog_received_steady_ns["work"] = self.steady_now_ns
 
     def _on_vehicle_trips(self, message: UInt64) -> None:
-        self._watchdog_trips["vehicle"] = int(message.data)
+        with self._state_lock:
+            self._watchdog_trips["vehicle"] = int(message.data)
+            self._watchdog_received_steady_ns["vehicle_trips"] = self.steady_now_ns
 
     def _on_work_trips(self, message: UInt64) -> None:
-        self._watchdog_trips["work"] = int(message.data)
+        with self._state_lock:
+            self._watchdog_trips["work"] = int(message.data)
+            self._watchdog_received_steady_ns["work_trips"] = self.steady_now_ns
 
     def _tick(self) -> None:
+        with self._state_lock:
+            outputs = self._tick_locked()
+        # 不把 DDS 序列化/下游阻塞带入证据锁；下一次输入回调仍可及时
+        # 更新当前 session、车辆和定位快照，过期时按原规则拒绝许可。
+        if outputs is not None:
+            with self._publish_lock:
+                self._pending_outputs = outputs
+
+    def _tick_locked(self):
         if not self._active:
-            return
+            return None
+        self._promote_future_vehicle_state()
         self._refresh_estop_parameters()
         decision, permit = self._evaluate()
         # Missing startup evidence is a normal transient DENY, not a software
@@ -258,6 +453,12 @@ class SafetyMonitorNode(P103LifecycleNode):
                 continue
             if fault.source not in {"physical_estop", "external_watchdogs"}:
                 continue
+            if fault.source not in {item.fault_id for item in self._registry.faults}:
+                self.get_logger().error(
+                    f"safety latch asserted: source={fault.source} "
+                    f"domain={fault.domain} code={fault.code} detail={fault.detail} "
+                    f"watchdog_trips={self._watchdog_trips}",
+                )
             self._registry.latch(
                 LatchedFaultValues(
                     fault_id=fault.source,
@@ -271,9 +472,17 @@ class SafetyMonitorNode(P103LifecycleNode):
             permit = SafetyPermitValues(
                 PERMIT_DENY, permit.motion_limits, permit.work_limits, permit.faults
             )
+        try:
+            self._maybe_log_runtime_denial(decision, permit)
+        except Exception as exc:  # noqa: BLE001 - 诊断失败不得中断安全发布
+            if not self._runtime_denial_diagnostic_failed:
+                self._runtime_denial_diagnostic_failed = True
+                self.get_logger().error(
+                    f"runtime safety denial diagnostic failed: {exc}"
+                )
         self._last_decision = decision
         self._last_permit = permit
-        self._publish(decision, permit)
+        return self._build_outputs(decision, permit)
 
     def _evaluate(self) -> tuple[SafetyDecision, SafetyPermitValues]:
         now = self.steady_now_ns
@@ -335,8 +544,10 @@ class SafetyMonitorNode(P103LifecycleNode):
         watchdogs_healthy = bool(
             self._watchdog_trips["vehicle"] == 0
             and self._watchdog_trips["work"] == 0
-            and self._vehicle_watchdog_active is not None
-            and self._work_watchdog_active is not None
+            and self._watchdog_evidence_fresh("vehicle")
+            and self._watchdog_evidence_fresh("work")
+            and self._watchdog_evidence_fresh("vehicle_trips")
+            and self._watchdog_evidence_fresh("work_trips")
         )
         inputs = SafetyInputs(
             epoch=epoch if session_ok else None,
@@ -355,6 +566,208 @@ class SafetyMonitorNode(P103LifecycleNode):
         return evaluate_safety(
             inputs, motion_limits=self._motion_limits, work_limits=self._work_limits
         )
+
+    def _vehicle_state_can_wait_for_clock(
+        self,
+        received: ReceivedMessage,
+    ) -> bool:
+        """只暂存当前 session 和既有 backend 身份下的健康未来帧。"""
+
+        message = received.message
+        epoch = self.epoch
+        if (
+            epoch is None
+            or not isinstance(message, VehicleState)
+            or not healthy_vehicle_state_can_wait_for_clock(
+                message,
+                self.ros_now_ns,
+            )
+        ):
+            return False
+        try:
+            if (
+                uuid_from_msg(message.context.run_id) != epoch.run_id
+                or uuid_from_msg(message.context.channel_session_id)
+                != epoch.channel_session_id
+            ):
+                return False
+            candidate_backend = (
+                uuid_from_msg(message.backend_instance_id),
+                uuid_from_msg(message.backend_session_id),
+            )
+        except (TypeError, ValueError):
+            return False
+        if ZERO_UUID in candidate_backend:
+            return False
+
+        current = self._evidence.get("vehicle")
+        if current is None or not isinstance(current.message, VehicleState):
+            return True
+        try:
+            current_backend = (
+                uuid_from_msg(current.message.backend_instance_id),
+                uuid_from_msg(current.message.backend_session_id),
+            )
+        except (TypeError, ValueError):
+            return False
+        return candidate_backend == current_backend
+
+    def _promote_future_vehicle_state(self) -> None:
+        """本地 ROS time 追上后晋升暂存帧，保留其真实 steady 收包时刻。"""
+
+        pending = self._future_healthy_vehicle_state
+        if pending is None or not isinstance(pending.message, VehicleState):
+            return
+        generated_ns = time_from_msg(pending.message.freshness.generated_stamp)
+        if generated_ns <= self.ros_now_ns:
+            self._evidence["vehicle"] = pending
+            self._future_healthy_vehicle_state = None
+
+    def _maybe_log_runtime_denial(
+        self,
+        decision: SafetyDecision,
+        permit: SafetyPermitValues,
+    ) -> None:
+        """记录首次运行期 DENY 的输入快照，不参与安全决策。"""
+
+        if decision.accepted and permit.decision == PERMIT_ALLOW:
+            self._has_published_allow = True
+            return
+        diagnostic_key = (decision.domain, decision.code, decision.detail)
+        if (
+            not self._has_published_allow
+            or diagnostic_key in self._runtime_denial_diagnostic_keys
+        ):
+            return
+        self._runtime_denial_diagnostic_keys.add(diagnostic_key)
+
+        now_steady_ns = self.steady_now_ns
+        now_ros_ns = self.ros_now_ns
+        input_ages = []
+        for name in (
+            "session",
+            "clock",
+            "vehicle",
+            "work",
+            "localization",
+            "obstacles",
+            "hazards",
+        ):
+            received = self._evidence.get(name)
+            if received is None:
+                input_ages.append(f"{name}=missing")
+                continue
+            input_ages.append(
+                f"{name}={(now_steady_ns - received.received_steady_ns) / 1_000_000:.3f}ms"
+            )
+
+        work = self._evidence.get("work")
+        if work is None or not isinstance(work.message, WorkDeviceState):
+            work_detail = "present=false"
+        else:
+            message = work.message
+            freshness = message.freshness
+            generated_ns = time_from_msg(freshness.generated_stamp)
+            source_age_ns = now_ros_ns - generated_ns
+            declared_age_ns = duration_to_ns(freshness.max_transport_age)
+            expected_epoch = self.epoch
+            try:
+                run_id = uuid_from_msg(message.context.run_id)
+                channel_session_id = uuid_from_msg(message.context.channel_session_id)
+                context_match = bool(
+                    expected_epoch is not None
+                    and run_id == expected_epoch.run_id
+                    and channel_session_id == expected_epoch.channel_session_id
+                )
+            except (TypeError, ValueError):
+                run_id = "invalid"
+                channel_session_id = "invalid"
+                context_match = False
+            work_detail = (
+                "present=true "
+                f"local_age_ms={(now_steady_ns - work.received_steady_ns) / 1_000_000:.3f} "
+                f"source_age_ms={source_age_ns / 1_000_000:.3f} "
+                f"max_transport_age_ms={declared_age_ns / 1_000_000:.3f} "
+                f"time_quality_valid={freshness_time_quality_valid(freshness)} "
+                f"source_stamp_valid={freshness.time_quality.source_stamp_valid} "
+                f"clock_domain={freshness.time_quality.clock_domain} "
+                f"sync_state={freshness.time_quality.sync_state} "
+                f"context_match={context_match} run_id={run_id} "
+                f"channel_session_id={channel_session_id} "
+                f"producer_boot_id={uuid_from_msg(message.context.producer_boot_id)} "
+                f"sequence={message.context.sequence} source={message.context.source!r} "
+                f"health={message.health} status={message.status.success}/"
+                f"{message.status.code.domain}/{message.status.code.code}/"
+                f"{message.status.detail!r}"
+            )
+
+        # 运行期车辆拒绝不能只报一个概括性的 SAFETY/3。这里保留收到的
+        # 原始状态字段，便于区分 backend 故障、DDS/仿真时间先后关系与身份
+        # 不匹配；该摘要只在首次同类 DENY 时输出，不参与 permit 判定。
+        vehicle = self._evidence.get("vehicle")
+        if vehicle is None or not isinstance(vehicle.message, VehicleState):
+            vehicle_detail = "present=false"
+        else:
+            message = vehicle.message
+            freshness = message.freshness
+            generated_ns = time_from_msg(freshness.generated_stamp)
+            source_age_ns = now_ros_ns - generated_ns
+            declared_age_ns = duration_to_ns(freshness.max_transport_age)
+            expected_epoch = self.epoch
+            try:
+                run_id = uuid_from_msg(message.context.run_id)
+                channel_session_id = uuid_from_msg(message.context.channel_session_id)
+                context_match = bool(
+                    expected_epoch is not None
+                    and run_id == expected_epoch.run_id
+                    and channel_session_id == expected_epoch.channel_session_id
+                )
+            except (TypeError, ValueError):
+                run_id = "invalid"
+                channel_session_id = "invalid"
+                context_match = False
+            faults = ",".join(
+                f"{fault.fault_id}:{fault.code.domain}/{fault.code.code}:"
+                f"active={fault.active}:latched={fault.latched}"
+                for fault in message.faults
+            ) or "none"
+            vehicle_detail = (
+                "present=true "
+                f"local_age_ms={(now_steady_ns - vehicle.received_steady_ns) / 1_000_000:.3f} "
+                f"source_age_ms={source_age_ns / 1_000_000:.3f} "
+                f"max_transport_age_ms={declared_age_ns / 1_000_000:.3f} "
+                f"monitor_fresh={self._fresh(vehicle, 100_000_000)} "
+                f"time_quality_valid={freshness_time_quality_valid(freshness)} "
+                f"source_stamp_valid={freshness.time_quality.source_stamp_valid} "
+                f"clock_domain={freshness.time_quality.clock_domain} "
+                f"sync_state={freshness.time_quality.sync_state} "
+                f"context_match={context_match} run_id={run_id} "
+                f"channel_session_id={channel_session_id} "
+                f"producer_boot_id={uuid_from_msg(message.context.producer_boot_id)} "
+                f"sequence={message.context.sequence} source={message.context.source!r} "
+                f"backend_instance_id={uuid_from_msg(message.backend_instance_id)} "
+                f"backend_session_id={uuid_from_msg(message.backend_session_id)} "
+                f"drive={message.drive_available} steering={message.steering_available} "
+                f"brake={message.brake_available} motion_mode={message.motion_mode} "
+                f"stopped={message.stopped} faults={faults!r} status="
+                f"{message.status.success}/{message.status.code.domain}/"
+                f"{message.status.code.code}/{message.status.detail!r}"
+            )
+
+        self.get_logger().warning(
+            "runtime safety denial snapshot: "
+            f"decision={permit.decision} domain={decision.domain} code={decision.code} "
+            f"detail={decision.detail!r}; vehicle=[{vehicle_detail}]; "
+            f"work=[{work_detail}]; "
+            f"input_local_ages=[{', '.join(input_ages)}]"
+        )
+
+    def _watchdog_evidence_fresh(self, key: str) -> bool:
+        received = self._watchdog_received_steady_ns.get(key)
+        if received is None:
+            return False
+        age = self.steady_now_ns - received
+        return 0 <= age <= 100_000_000
 
     def _hazards_safe(self, received: ReceivedMessage | None) -> bool:
         if not self._fresh(received, 100_000_000):
@@ -378,6 +791,27 @@ class SafetyMonitorNode(P103LifecycleNode):
         if age < 0 or age > max_age_ns:
             return False
         message = received.message
+        # Receipt freshness alone is insufficient: a delayed producer can
+        # publish an old sample immediately.  Validate the producer's source
+        # timestamp/time-quality when the wire type carries it.
+        freshness = getattr(message, "freshness", None)
+        if freshness is not None:
+            if not freshness_time_quality_valid(freshness):
+                return False
+            generated = time_from_msg(freshness.generated_stamp)
+            now_ros = self._current_sim_clock_ns()
+            if now_ros < generated:
+                return False
+            producer_age = now_ros - generated
+            declared_age = duration_to_ns(freshness.max_transport_age)
+            if declared_age <= 0 or producer_age > min(max_age_ns, declared_age):
+                return False
+        quality = getattr(message, "time_quality", None)
+        if quality is not None and (
+            not quality.source_stamp_valid
+            or quality.sync_state != quality.SYNC_SYNCED
+        ):
+            return False
         if self.epoch is not None and hasattr(message, "context"):
             try:
                 context = message.context
@@ -391,12 +825,18 @@ class SafetyMonitorNode(P103LifecycleNode):
                 return False
         return True
 
-    def _publish(self, decision: SafetyDecision, permit: SafetyPermitValues) -> None:
-        if self._publisher is None or not self._publisher.is_activated:
-            return
+    def _current_sim_clock_ns(self) -> int:
+        """返回已收到的原始 /clock；没有样本时回退到节点时钟。"""
+
+        observed = self._latest_sim_clock_ns
+        return observed if observed > 0 else self.ros_now_ns
+
+    def _build_outputs(self, decision: SafetyDecision, permit: SafetyPermitValues):
+        """在证据锁内构造 permit/state，绝不执行 DDS I/O。"""
+
         self._sequence += 1
         epoch = self.epoch or SessionEpoch(ZERO_UUID, ZERO_UUID)
-        now_ros = self.ros_now_ns
+        now_ros = self._current_sim_clock_ns()
         message = SafetyPermit()
         set_context(
             message.lease.context,
@@ -435,12 +875,27 @@ class SafetyMonitorNode(P103LifecycleNode):
         message.work_limits.stop_on_capacity_full = permit.work_limits.stop_on_capacity_full
         message.work_limits.limit_revision = permit.work_limits.limit_revision
         message.latched_faults = [self._fault_message(item) for item in self._registry.faults[:16]]
-        self._publisher.publish(message)
 
         state = self._build_state(decision, permit, epoch, now_ros)
         self._last_state = state
-        if self._state_publisher is not None and self._state_publisher.is_activated:
-            self._state_publisher.publish(state)
+        return message, state
+
+    def _flush_pending_outputs(self) -> None:
+        """在独立发布回调组中发送最新安全快照，避免阻塞评估 timer。"""
+
+        with self._publisher_io_lock:
+            with self._publish_lock:
+                outputs = self._pending_outputs
+                self._pending_outputs = None
+            if not self._active or outputs is None:
+                return
+            message, state = outputs
+            publisher = self._publisher
+            state_publisher = self._state_publisher
+            if publisher is not None and publisher.is_activated:
+                publisher.publish(message)
+            if state_publisher is not None and state_publisher.is_activated:
+                state_publisher.publish(state)
 
     def _build_state(self, decision, permit, epoch, now_ros) -> SafetyState:
         state = SafetyState()
@@ -505,6 +960,11 @@ class SafetyMonitorNode(P103LifecycleNode):
         self._physical_estop_active = bool(self.get_parameter("physical_estop_active").value)
 
     def _on_reset(self, request: ResetSafety.Request, response: ResetSafety.Response):
+        with self._state_lock:
+            return self._handle_reset(request, response)
+
+    def _handle_reset(self, request: ResetSafety.Request, response: ResetSafety.Response):
+        self._promote_future_vehicle_state()
         self._refresh_estop_parameters()
         epoch = self.epoch or SessionEpoch(ZERO_UUID, ZERO_UUID)
         vehicle = self._evidence.get("vehicle")
@@ -536,7 +996,10 @@ class SafetyMonitorNode(P103LifecycleNode):
             physical_estop_known=self._physical_estop_known,
             physical_estop_active=self._physical_estop_active,
         )
-        decision = self._registry.reset(reset_request, conditions)
+        try:
+            decision = self._registry.reset(reset_request, conditions)
+        except (TypeError, ValueError, OverflowError) as exc:
+            decision = SafetyDecision(False, "INTERFACE", 3, f"reset request malformed: {exc}")
         response.accepted = decision.accepted
         response.state = self._last_state or SafetyState()
         set_result(
@@ -551,9 +1014,18 @@ class SafetyMonitorNode(P103LifecycleNode):
 
 def main(args=None) -> None:
     rclpy.init(args=args)
-    from .common import spin_node_until_shutdown
-
-    spin_node_until_shutdown(SafetyMonitorNode())
+    node = SafetyMonitorNode()
+    executor = MultiThreadedExecutor(num_threads=4)
+    executor.add_node(node)
+    try:
+        executor.spin()
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        executor.shutdown()
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == "__main__":

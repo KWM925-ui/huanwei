@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import copy
+import threading
 import unittest
 import uuid
+
+from dg202604_interfaces.msg import SafetyPermit, VehicleState
 
 from dg202604_runtime.core.backend import (
     MotionLimitValues,
@@ -25,16 +29,221 @@ from dg202604_runtime.core.safety import (
     ResetRequestValues,
     SafetyLatchRegistry,
     SafetyInputs,
+    SafetyDecisionCause,
     SelectedVehicleValues,
     SourceRule,
     authorize_vehicle,
     authorize_work,
     evaluate_safety,
 )
+from dg202604_runtime.nodes.safety_gate import (
+    _forwarded_selection_timing_is_backend_owned,
+    _permit_semantics_changed,
+)
+from dg202604_runtime.nodes.safety_ros import (
+    HAZARD_STATE_LATEST_QOS,
+    HAZARD_STATE_QOS,
+    LOCALIZATION_STATE_LATEST_QOS,
+    LOCALIZATION_STATE_QOS,
+    OBSTACLE_STATE_LATEST_QOS,
+    OBSTACLE_STATE_QOS,
+    VEHICLE_STATE_LATEST_QOS,
+    VEHICLE_STATE_QOS,
+    WORK_STATE_LATEST_QOS,
+    WORK_STATE_QOS,
+    ReceivedMessage,
+)
+from dg202604_runtime.nodes.common import (
+    set_context,
+    set_freshness,
+    set_result,
+    uuid_to_msg,
+)
+from dg202604_runtime.nodes.safety_monitor import SafetyMonitorNode
+from rclpy.qos import (
+    QoSDurabilityPolicy,
+    QoSHistoryPolicy,
+    QoSReliabilityPolicy,
+)
 
 
 def u(number: int) -> uuid.UUID:
     return uuid.UUID(int=number)
+
+
+class SafetyMonitorVehicleCacheHarness:
+    """复用正式安全监视器缓存逻辑，不启动 ROS executor。"""
+
+    def __init__(self, epoch: SessionEpoch) -> None:
+        self._state_lock = threading.RLock()
+        self._epoch = epoch
+        self._evidence = {}
+        self._future_healthy_vehicle_state = None
+        self._ros_now_ns = 1_000_000_000
+        self._steady_now_ns = 2_000_000_000
+
+    @property
+    def epoch(self) -> SessionEpoch:
+        return self._epoch
+
+    @property
+    def ros_now_ns(self) -> int:
+        return self._ros_now_ns
+
+    @property
+    def steady_now_ns(self) -> int:
+        return self._steady_now_ns
+
+    def _capture_input(self, message: object):
+        return SafetyMonitorNode._capture_input(self, message)
+
+    def _vehicle_state_can_wait_for_clock(self, received) -> bool:
+        return SafetyMonitorNode._vehicle_state_can_wait_for_clock(self, received)
+
+    def _promote_future_vehicle_state(self) -> None:
+        SafetyMonitorNode._promote_future_vehicle_state(self)
+
+class SafetyMonitorFutureVehicleStateTests(unittest.TestCase):
+    """跨 topic 时钟乱序只能等待健康且身份匹配的车辆帧。"""
+
+    def setUp(self) -> None:
+        self.epoch = SessionEpoch(u(901), u(902))
+        self.harness = SafetyMonitorVehicleCacheHarness(self.epoch)
+        self.backend_instance_id = u(903)
+        self.backend_session_id = u(904)
+
+    def _vehicle(
+        self,
+        *,
+        stamp_ns: int,
+        sequence: int,
+        backend_session_id: uuid.UUID | None = None,
+        healthy: bool = True,
+    ) -> VehicleState:
+        message = VehicleState()
+        set_context(
+            message.context,
+            run_id=self.epoch.run_id,
+            producer_boot_id=u(905),
+            channel_session_id=self.epoch.channel_session_id,
+            sequence=sequence,
+            source="sim_vehicle_backend",
+        )
+        set_freshness(
+            message.freshness,
+            stamp_ns=stamp_ns,
+            max_age_ms=50,
+            valid_for_ms=100,
+            sim_time=True,
+        )
+        message.backend_instance_id = uuid_to_msg(self.backend_instance_id)
+        message.backend_session_id = uuid_to_msg(
+            backend_session_id or self.backend_session_id
+        )
+        message.drive_available = healthy
+        message.steering_available = healthy
+        message.brake_available = healthy
+        message.motion_mode = (
+            VehicleState.MODE_AUTONOMOUS if healthy else VehicleState.MODE_FAULT
+        )
+        set_result(
+            message.status,
+            success=healthy,
+            domain="COMMON" if healthy else "BACKEND",
+            code=0 if healthy else 5,
+            detail="test healthy state" if healthy else "test backend fault",
+        )
+        return message
+
+    def test_future_healthy_state_keeps_current_until_clock_catches_up(self) -> None:
+        current = self._vehicle(
+            stamp_ns=self.harness.ros_now_ns,
+            sequence=1,
+        )
+        SafetyMonitorNode._on_vehicle(self.harness, current)
+        future = self._vehicle(
+            stamp_ns=self.harness.ros_now_ns + 20_000_000,
+            sequence=2,
+        )
+        SafetyMonitorNode._on_vehicle(self.harness, future)
+
+        self.assertEqual(self.harness._evidence["vehicle"].message.context.sequence, 1)
+        self.assertIsNotNone(self.harness._future_healthy_vehicle_state)
+        self.harness._promote_future_vehicle_state()
+        self.assertEqual(self.harness._evidence["vehicle"].message.context.sequence, 1)
+
+        self.harness._ros_now_ns += 20_000_000
+        self.harness._promote_future_vehicle_state()
+        self.assertEqual(self.harness._evidence["vehicle"].message.context.sequence, 2)
+        self.assertIsNone(self.harness._future_healthy_vehicle_state)
+
+    def test_future_fault_replaces_current_immediately(self) -> None:
+        SafetyMonitorNode._on_vehicle(
+            self.harness,
+            self._vehicle(stamp_ns=self.harness.ros_now_ns, sequence=1),
+        )
+        SafetyMonitorNode._on_vehicle(
+            self.harness,
+            self._vehicle(
+                stamp_ns=self.harness.ros_now_ns + 20_000_000,
+                sequence=2,
+                healthy=False,
+            ),
+        )
+
+        self.assertFalse(self.harness._evidence["vehicle"].message.status.success)
+        self.assertIsNone(self.harness._future_healthy_vehicle_state)
+
+    def test_future_backend_identity_change_is_not_deferred(self) -> None:
+        SafetyMonitorNode._on_vehicle(
+            self.harness,
+            self._vehicle(stamp_ns=self.harness.ros_now_ns, sequence=1),
+        )
+        SafetyMonitorNode._on_vehicle(
+            self.harness,
+            self._vehicle(
+                stamp_ns=self.harness.ros_now_ns + 20_000_000,
+                sequence=2,
+                backend_session_id=u(906),
+            ),
+        )
+
+        self.assertEqual(
+            self.harness._evidence["vehicle"].message.backend_session_id,
+            uuid_to_msg(u(906)),
+        )
+        self.assertIsNone(self.harness._future_healthy_vehicle_state)
+class LatestSafetyStateQosTests(unittest.TestCase):
+    def test_latest_consumers_keep_only_one_sample_without_contract_drift(self) -> None:
+        profiles = (
+            ("vehicle", VEHICLE_STATE_QOS, VEHICLE_STATE_LATEST_QOS),
+            ("localization", LOCALIZATION_STATE_QOS, LOCALIZATION_STATE_LATEST_QOS),
+            ("obstacles", OBSTACLE_STATE_QOS, OBSTACLE_STATE_LATEST_QOS),
+            ("hazards", HAZARD_STATE_QOS, HAZARD_STATE_LATEST_QOS),
+            ("work", WORK_STATE_QOS, WORK_STATE_LATEST_QOS),
+        )
+        for name, publisher_qos, consumer_qos in profiles:
+            with self.subTest(name=name):
+                self.assertEqual(publisher_qos.depth, 5)
+                self.assertEqual(consumer_qos.depth, 1)
+                self.assertEqual(consumer_qos.history, QoSHistoryPolicy.KEEP_LAST)
+                self.assertEqual(
+                    consumer_qos.reliability, QoSReliabilityPolicy.RELIABLE
+                )
+                self.assertEqual(
+                    consumer_qos.durability, QoSDurabilityPolicy.VOLATILE
+                )
+                self.assertEqual(consumer_qos.history, publisher_qos.history)
+                self.assertEqual(consumer_qos.reliability, publisher_qos.reliability)
+                self.assertEqual(consumer_qos.durability, publisher_qos.durability)
+                self.assertEqual(
+                    consumer_qos.deadline.nanoseconds,
+                    publisher_qos.deadline.nanoseconds,
+                )
+                self.assertEqual(
+                    consumer_qos.lifespan.nanoseconds,
+                    publisher_qos.lifespan.nanoseconds,
+                )
 
 
 class Fixture(unittest.TestCase):
@@ -219,6 +428,62 @@ class SafetyPermitTests(Fixture):
 
 
 class GateTests(Fixture):
+    def permit_message(self) -> SafetyPermit:
+        message = SafetyPermit()
+        set_context(
+            message.lease.context,
+            run_id=self.epoch.run_id,
+            producer_boot_id=u(130),
+            channel_session_id=self.epoch.channel_session_id,
+            sequence=1,
+            source="safety_monitor",
+        )
+        message.lease.lease_id = uuid_to_msg(u(30))
+        message.lease.revoked = False
+        set_result(
+            message.lease.revoke_status,
+            success=True,
+            domain="COMMON",
+            code=0,
+            detail="active safety permit",
+        )
+        message.decision = SafetyPermit.ALLOW
+        message.motion_limits.valid_fields = 63
+        message.motion_limits.max_forward_speed_mps = 1.0
+        message.motion_limits.max_reverse_speed_mps = 0.5
+        message.motion_limits.max_acceleration_mps2 = 0.8
+        message.motion_limits.max_deceleration_mps2 = 1.5
+        message.motion_limits.max_front_wheel_angle_rad = 0.65
+        message.motion_limits.max_front_wheel_angle_rate_radps = 1.0
+        return message
+
+    def test_permit_renewal_only_rechecks_changed_safety_semantics(self) -> None:
+        previous_message = self.permit_message()
+        current_message = copy.deepcopy(previous_message)
+        current_message.lease.context.sequence += 1
+        previous = ReceivedMessage(previous_message, 1_000, 2_000)
+        current = ReceivedMessage(current_message, 1_010, 2_010)
+
+        self.assertFalse(_permit_semantics_changed(previous, current))
+
+        revoked = copy.deepcopy(current_message)
+        revoked.lease.revoked = True
+        self.assertTrue(
+            _permit_semantics_changed(
+                previous,
+                ReceivedMessage(revoked, 1_010, 2_010),
+            )
+        )
+
+        limited = copy.deepcopy(current_message)
+        limited.motion_limits.max_forward_speed_mps = 0.2
+        self.assertTrue(
+            _permit_semantics_changed(
+                previous,
+                ReceivedMessage(limited, 1_010, 2_010),
+            )
+        )
+
     def selected(self, *, backend: uuid.UUID = u(3), stale: bool = False) -> SelectedVehicleValues:
         return SelectedVehicleValues(
             producer_boot_id=u(70), epoch=self.epoch, sequence=1,
@@ -265,6 +530,44 @@ class GateTests(Fixture):
             now_ros_ns=self.now_ros, now_steady_ns=self.now_steady,
         )
         self.assertFalse(result.accepted)
+        self.assertEqual(result.cause, SafetyDecisionCause.COMMAND_TIMING)
+
+    def test_forwarded_selection_age_does_not_create_a_second_stop_boundary(self) -> None:
+        selected = self.selected(stale=True)
+        result = authorize_vehicle(
+            selected, expected_epoch=self.epoch, expected_backend_session_id=u(3),
+            readiness_lease=self.readiness(), execution_lease=self.execution(), permit=self.permit(),
+            vehicle_limits=self.vehicle_limits(), vehicle_config=self.vehicle_config(),
+            now_ros_ns=self.now_ros, now_steady_ns=self.now_steady,
+        )
+        self.assertTrue(
+            _forwarded_selection_timing_is_backend_owned(
+                result,
+                selected.command_id,
+                (selected.command_id, u(20), u(30)),
+            )
+        )
+        self.assertFalse(
+            _forwarded_selection_timing_is_backend_owned(
+                result,
+                selected.command_id,
+                (u(999), u(20), u(30)),
+            )
+        )
+
+        backend_mismatch = authorize_vehicle(
+            selected, expected_epoch=self.epoch, expected_backend_session_id=u(99),
+            readiness_lease=self.readiness(), execution_lease=self.execution(), permit=self.permit(),
+            vehicle_limits=self.vehicle_limits(), vehicle_config=self.vehicle_config(),
+            now_ros_ns=self.now_ros, now_steady_ns=self.now_steady,
+        )
+        self.assertFalse(
+            _forwarded_selection_timing_is_backend_owned(
+                backend_mismatch,
+                selected.command_id,
+                (selected.command_id, u(20), u(30)),
+            )
+        )
 
     def test_vehicle_permit_can_only_tighten_speed(self) -> None:
         permit = self.permit()
@@ -369,7 +672,6 @@ class ResetAndRearmTests(Fixture):
         self.assertFalse(guard.permits(old_authorization))
         self.assertTrue(guard.permits(new_authorization))
         self.assertTrue(guard.permits(new_authorization))
-
 
 if __name__ == "__main__":
     unittest.main()

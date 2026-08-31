@@ -1,0 +1,46 @@
+# 定点清扫执行器的长任务接口。
+# 清扫是否成功只能由 result_verifier 发布的 CleaningVerification 决定。
+dg202604_interfaces/RequestContext request
+unique_identifier_msgs/UUID mission_id
+unique_identifier_msgs/UUID step_id
+unique_identifier_msgs/UUID task_id
+dg202604_interfaces/MissionPlanRef mission_plan
+dg202604_interfaces/MapRef map
+dg202604_interfaces/CleanTargetStep step
+---
+# CLEANED 只表示已拿到 VERIFIED 的清扫复核；装置 ACK 本身不能产生该结果。
+uint8 CLEANED=1
+uint8 PARTIALLY_COMPLETED=2
+uint8 INCONCLUSIVE=3
+uint8 RETRY_EXHAUSTED=4
+uint8 CANCELED=5
+uint8 STOPPED=6
+uint8 SAFETY_STOPPED=7
+uint8 UNREACHABLE=8
+uint8 FAILED=9
+
+uint8 VERIFICATION_INCONCLUSIVE=0
+uint8 VERIFICATION_VERIFIED=1
+uint8 VERIFICATION_FAILED=2
+
+uint8 outcome
+dg202604_interfaces/ResultStatus status
+bool has_verification_id
+unique_identifier_msgs/UUID verification_id
+uint8 verification_outcome
+uint32 attempt_count
+dg202604_interfaces/EvidenceRef[<=8] evidence_refs
+---
+# feedback 只报告阶段和最近复核引用；最终结果仍以 Result 和稳定错误码为准。
+uint8 PHASE_APPROACHING=1
+uint8 PHASE_CLEANING=2
+uint8 PHASE_VERIFYING=3
+uint8 PHASE_STOPPING=4
+
+uint8 phase
+float32 progress
+uint32 retry_count
+bool has_verification_id
+unique_identifier_msgs/UUID verification_id
+uint8 verification_outcome
+dg202604_interfaces/ResultCode latest_event

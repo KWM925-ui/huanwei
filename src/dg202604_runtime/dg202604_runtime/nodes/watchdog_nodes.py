@@ -11,6 +11,7 @@ outputs; they are intentionally not the formal ``vehicle/state`` or
 from __future__ import annotations
 
 import copy
+import threading
 import uuid
 
 import rclpy
@@ -22,13 +23,17 @@ from dg202604_interfaces.msg import (
     WorkDeviceState,
 )
 from rclpy.clock import Clock, ClockType
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
+from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.node import Node
+from rosgraph_msgs.msg import Clock as ClockMessage
 from std_msgs.msg import Bool, UInt64
 
-from ..core.backend import ExecutorWatchdog
+from ..core.backend import ExecutorWatchdog, HeartbeatStartupGate
 from ..core.identity_clock import ZERO_UUID
 from .backend_nodes import _topic_qos
 from .common import (
+    clock_qos,
     set_context,
     set_freshness,
     set_result,
@@ -37,10 +42,17 @@ from .common import (
     uuid_from_msg,
     uuid_to_msg,
 )
+from .safety_ros import VEHICLE_STATE_LATEST_QOS, WORK_STATE_LATEST_QOS
 
 
 VEHICLE_TIMEOUT_NS = 150_000_000
 WORK_TIMEOUT_NS = 300_000_000
+# 这不是运行期 watchdog timeout。Gazebo paused/lockstep 启动时，多个
+# Python 节点的 DDS 发现和 lifecycle 激活会在首个 /clock 后继续交错；
+# 车辆与装置均为零输出时，必须先看到一整秒连续心跳才把最终 watchdog
+# 置为 armed。任一执行器一旦实际 active/enabled，仍跳过该窗口并立刻
+# 使用上面的 150/300 ms steady-clock timeout。
+INACTIVE_STARTUP_QUALIFICATION_NS = 1_000_000_000
 
 
 class SimExecutorWatchdogs(Node):
@@ -59,6 +71,12 @@ class SimExecutorWatchdogs(Node):
             raise ValueError("P1 work watchdog timeout is fixed at 300 ms")
 
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
+        # 状态输入与两个 steady watchdog 定时器必须公平调度。锁只保护
+        # backend 快照、序号和启动资格；它不改变 150/300 ms 运行期超时，
+        # 也不会把收到旧状态当成新的心跳。
+        self._state_lock = threading.RLock()
+        self._input_callback_group = ReentrantCallbackGroup()
+        self._timer_callback_group = MutuallyExclusiveCallbackGroup()
         self._producer_boot_id = uuid.uuid4()
         self._vehicle_sequence = 0
         self._work_sequence = 0
@@ -74,6 +92,28 @@ class SimExecutorWatchdogs(Node):
         self._work_backend_epoch: tuple[uuid.UUID, uuid.UUID] | None = None
         self._vehicle_source_sequence = 0
         self._work_source_sequence = 0
+        # launch 期间的进程创建会暂时挤压 Python executor。inactive/stopped
+        # backend 必须先连续覆盖独立的启动稳定窗口才进入运行期 watchdog；
+        # 任一大间隔会重置资格，不能靠单个早到样本误触发锁存。若执行器
+        # 已报告 active/enabled，则不再等待，立即武装真正的 watchdog。
+        self._vehicle_watchdog_armed = False
+        self._work_watchdog_armed = False
+        self._vehicle_startup_gate = HeartbeatStartupGate(
+            INACTIVE_STARTUP_QUALIFICATION_NS,
+            VEHICLE_TIMEOUT_NS,
+        )
+        self._work_startup_gate = HeartbeatStartupGate(
+            INACTIVE_STARTUP_QUALIFICATION_NS,
+            WORK_TIMEOUT_NS,
+        )
+        self._vehicle_trip_reported = False
+        self._work_trip_reported = False
+        # paused-SIL 会先完成进程和 lifecycle 编排，再启动物理时钟。只有
+        # 观察到两个严格递增的 /clock 样本，inactive/stopped backend 才能
+        # 进入心跳资格窗口；否则 launch 调度空档会被误当作运行期断流。
+        # 此门只控制首次武装，一旦打开便不再参与运行期 steady watchdog。
+        self._last_sim_time_ns: int | None = None
+        self._simulation_advanced = False
 
         oracle_qos = _topic_qos(depth=5)
         self._vehicle_oracle_publisher = self.create_publisher(
@@ -98,70 +138,181 @@ class SimExecutorWatchdogs(Node):
             VehicleState,
             "vehicle/state",
             self._on_vehicle_state,
-            _topic_qos(depth=5, deadline_ms=60, lifespan_ms=50),
+            VEHICLE_STATE_LATEST_QOS,
+            callback_group=self._input_callback_group,
         )
         self.create_subscription(
             WorkDeviceState,
             "work/state",
             self._on_work_state,
-            _topic_qos(depth=5),
+            WORK_STATE_LATEST_QOS,
+            callback_group=self._input_callback_group,
         )
-        self.create_timer(0.02, self._tick_vehicle, clock=self._steady_clock)
-        self.create_timer(0.05, self._tick_work, clock=self._steady_clock)
+        self.create_subscription(
+            ClockMessage,
+            "/clock",
+            self._on_clock,
+            clock_qos(),
+            callback_group=self._input_callback_group,
+        )
+        self.create_timer(
+            0.02,
+            self._tick_vehicle,
+            clock=self._steady_clock,
+            callback_group=self._timer_callback_group,
+        )
+        self.create_timer(
+            0.05,
+            self._tick_work,
+            clock=self._steady_clock,
+            callback_group=self._timer_callback_group,
+        )
+
+    def _on_clock(self, message: ClockMessage) -> None:
+        """只确认仿真已启动；运行期 watchdog 仍只使用 steady clock。"""
+        with self._state_lock:
+            stamp_ns = int(message.clock.sec) * 1_000_000_000 + int(
+                message.clock.nanosec
+            )
+            if self._last_sim_time_ns is not None and stamp_ns < self._last_sim_time_ns:
+                # Gazebo reset/重启会让 /clock 回到较小值。启动资格属于旧
+                # 仿真世代，不能被新 backend 的首帧继承；清空后仍要求新世代
+                # 先观察到递增时钟，再完成 inactive 心跳资格窗口。
+                self._reset_simulation_epoch()
+            elif self._last_sim_time_ns is not None and stamp_ns > self._last_sim_time_ns:
+                self._simulation_advanced = True
+            self._last_sim_time_ns = stamp_ns
+
+    def _reset_simulation_epoch(self) -> None:
+        """清除只用于启动资格的仿真时钟世代状态。
+
+        运行期 watchdog 一旦跳闸仍保持锁存；这里不调用 ``arm`` 或任何
+        重置接口，只防止旧时钟推进记录让新 backend 跳过启动屏障。
+        """
+
+        self._last_sim_time_ns = None
+        self._simulation_advanced = False
+        self._vehicle_startup_gate.reset()
+        self._work_startup_gate.reset()
 
     def _on_vehicle_state(self, message: VehicleState) -> None:
-        epoch = (
-            uuid_from_msg(message.backend_instance_id),
-            uuid_from_msg(message.backend_session_id),
-        )
-        if not all(value != ZERO_UUID for value in epoch):
-            return
-        if self._vehicle_backend_epoch is None:
-            self._vehicle_backend_epoch = epoch
-        elif epoch != self._vehicle_backend_epoch:
-            # A new backend instance/session is not a recovery signal.  Latch
-            # the external actuator until the watchdog process is restarted or
-            # an explicit future reset protocol is added.
-            self._vehicle_watchdog.invalidate()
-            self._vehicle_backend_epoch = epoch
-            return
-        if message.context.sequence <= self._vehicle_source_sequence:
-            return
-        self._vehicle_source_sequence = message.context.sequence
-        self._vehicle_message = copy.deepcopy(message)
-        self._vehicle_watchdog.feed(
-            self._steady_clock.now().nanoseconds,
-            active=not message.stopped and message.motion_mode != VehicleState.MODE_DISABLED,
-        )
+        with self._state_lock:
+            epoch = (
+                uuid_from_msg(message.backend_instance_id),
+                uuid_from_msg(message.backend_session_id),
+            )
+            if not all(value != ZERO_UUID for value in epoch):
+                return
+            if self._vehicle_backend_epoch is None:
+                self._vehicle_backend_epoch = epoch
+            elif epoch != self._vehicle_backend_epoch:
+                # A new backend instance/session is not a recovery signal.  Latch
+                # the external actuator until the watchdog process is restarted or
+                # an explicit future reset protocol is added.
+                self.get_logger().error(
+                    f"vehicle backend identity changed: old={self._vehicle_backend_epoch} "
+                    f"new={epoch}; watchdog latched safe",
+                )
+                self._vehicle_watchdog.invalidate()
+                self._vehicle_backend_epoch = epoch
+                self._reset_simulation_epoch()
+                return
+            if message.context.sequence <= self._vehicle_source_sequence:
+                return
+            self._vehicle_source_sequence = message.context.sequence
+            self._vehicle_message = copy.deepcopy(message)
+            now_steady_ns = self._steady_clock.now().nanoseconds
+            active = not message.stopped and message.motion_mode != VehicleState.MODE_DISABLED
+            if not self._vehicle_watchdog_armed:
+                if not (
+                    message.status.success
+                    and message.drive_available
+                    and message.brake_available
+                ):
+                    self._vehicle_startup_gate.reset()
+                    return
+                if not self._simulation_advanced and not active:
+                    self._vehicle_startup_gate.reset()
+                    return
+                if not active and not self._vehicle_startup_gate.observe(now_steady_ns):
+                    return
+                self._vehicle_watchdog_armed = True
+            self._vehicle_watchdog.feed(
+                now_steady_ns,
+                active=active,
+            )
 
     def _on_work_state(self, message: WorkDeviceState) -> None:
-        epoch = (
-            uuid_from_msg(message.backend_instance_id),
-            uuid_from_msg(message.backend_session_id),
-        )
-        if not all(value != ZERO_UUID for value in epoch):
-            return
-        if self._work_backend_epoch is None:
-            self._work_backend_epoch = epoch
-        elif epoch != self._work_backend_epoch:
-            self._work_watchdog.invalidate()
-            self._work_backend_epoch = epoch
-            return
-        if message.context.sequence <= self._work_source_sequence:
-            return
-        self._work_source_sequence = message.context.sequence
-        self._work_message = copy.deepcopy(message)
-        self._work_watchdog.feed(
-            self._steady_clock.now().nanoseconds,
-            active=bool(message.enabled),
-        )
+        with self._state_lock:
+            epoch = (
+                uuid_from_msg(message.backend_instance_id),
+                uuid_from_msg(message.backend_session_id),
+            )
+            if not all(value != ZERO_UUID for value in epoch):
+                return
+            if self._work_backend_epoch is None:
+                self._work_backend_epoch = epoch
+            elif epoch != self._work_backend_epoch:
+                self.get_logger().error(
+                    f"work backend identity changed: old={self._work_backend_epoch} "
+                    f"new={epoch}; watchdog latched safe",
+                )
+                self._work_watchdog.invalidate()
+                self._work_backend_epoch = epoch
+                self._reset_simulation_epoch()
+                return
+            if message.context.sequence <= self._work_source_sequence:
+                return
+            self._work_source_sequence = message.context.sequence
+            self._work_message = copy.deepcopy(message)
+            enabled = bool(message.enabled)
+            if not self._work_watchdog_armed:
+                if not message.status.success or message.health == WorkDeviceState.HEALTH_FAULT:
+                    self._work_startup_gate.reset()
+                    return
+                if not self._simulation_advanced and not enabled:
+                    self._work_startup_gate.reset()
+                    return
+                if not enabled and not self._work_startup_gate.observe(
+                    self._steady_clock.now().nanoseconds
+                ):
+                    return
+                self._work_watchdog_armed = True
+            self._work_watchdog.feed(
+                self._steady_clock.now().nanoseconds,
+                active=enabled,
+            )
 
     def _tick_vehicle(self) -> None:
+        with self._state_lock:
+            self._tick_vehicle_locked()
+
+    def _tick_vehicle_locked(self) -> None:
         snapshot = self._vehicle_watchdog.tick(self._steady_clock.now().nanoseconds)
+        if snapshot.tripped and not self._vehicle_trip_reported:
+            self._vehicle_trip_reported = True
+            self.get_logger().error(
+                f"vehicle watchdog tripped: count={snapshot.trip_count} "
+                f"last_input_steady_ns={snapshot.last_input_steady_ns} "
+                f"source_sequence={self._vehicle_source_sequence} "
+                f"backend_epoch={self._vehicle_backend_epoch}",
+            )
         self._publish_vehicle(snapshot.active, snapshot.tripped, snapshot.trip_count)
 
     def _tick_work(self) -> None:
+        with self._state_lock:
+            self._tick_work_locked()
+
+    def _tick_work_locked(self) -> None:
         snapshot = self._work_watchdog.tick(self._steady_clock.now().nanoseconds)
+        if snapshot.tripped and not self._work_trip_reported:
+            self._work_trip_reported = True
+            self.get_logger().error(
+                f"work watchdog tripped: count={snapshot.trip_count} "
+                f"last_input_steady_ns={snapshot.last_input_steady_ns} "
+                f"source_sequence={self._work_source_sequence} "
+                f"backend_epoch={self._work_backend_epoch}",
+            )
         self._publish_work(snapshot.active, snapshot.tripped, snapshot.trip_count)
 
     def _publish_vehicle(self, active: bool, tripped: bool, trip_count: int) -> None:
@@ -257,7 +408,18 @@ class SimExecutorWatchdogs(Node):
 
 def main(args=None) -> None:
     rclpy.init(args=args)
-    spin_node_until_shutdown(SimExecutorWatchdogs())
+    node = SimExecutorWatchdogs()
+    executor = MultiThreadedExecutor(num_threads=4)
+    executor.add_node(node)
+    try:
+        executor.spin()
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        executor.shutdown()
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == "__main__":

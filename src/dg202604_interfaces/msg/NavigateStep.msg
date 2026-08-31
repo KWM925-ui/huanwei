@@ -1,0 +1,11 @@
+# 点到点导航步骤的参数；这里只描述任务意图，不携带底盘命令。
+geometry_msgs/PoseStamped target_pose
+bool has_named_location
+string<=64 named_location
+float32 position_tolerance_m
+float32 yaw_tolerance_rad
+uint8 UNREACHABLE_FAIL=1
+uint8 UNREACHABLE_SKIP=2
+uint8 UNREACHABLE_RETURN_HOME=3
+uint8 unreachable_policy
+string<=64 strategy_id

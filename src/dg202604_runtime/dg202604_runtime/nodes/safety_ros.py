@@ -23,8 +23,10 @@ from dg202604_interfaces.msg import (
     SystemReadiness,
     VehicleCommandCandidate,
     VehicleMotionCommand,
+    VehicleState,
     WorkSafetyLimits,
 )
+from rclpy.qos import QoSProfile
 
 from ..core.backend import (
     MotionLimitValues,
@@ -70,6 +72,34 @@ OBSTACLE_STATE_QOS = stream_qos(depth=5, deadline_ms=150, lifespan_ms=100)
 HAZARD_STATE_QOS = stream_qos(depth=5, deadline_ms=150, lifespan_ms=100)
 
 
+def _latest_safety_state_qos(
+    *, deadline_ms: int, lifespan_ms: int
+) -> QoSProfile:
+    """为只关心当前快照的安全消费者构造 depth=1 的可靠订阅 QoS。
+
+    发布端仍保持 BL-04 冻结的 depth=5；订阅端缩短本地历史只用于丢弃尚未
+    执行的旧快照，可靠性、deadline、lifespan 和应用层 freshness 均不变。
+    因此调度拥塞不能再让旧帧排队触发误停车，也不会延长任何状态有效期。
+    """
+
+    return stream_qos(depth=1, deadline_ms=deadline_ms, lifespan_ms=lifespan_ms)
+
+
+VEHICLE_STATE_LATEST_QOS = _latest_safety_state_qos(
+    deadline_ms=60, lifespan_ms=50
+)
+WORK_STATE_LATEST_QOS = _latest_safety_state_qos(deadline_ms=0, lifespan_ms=0)
+LOCALIZATION_STATE_LATEST_QOS = _latest_safety_state_qos(
+    deadline_ms=60, lifespan_ms=50
+)
+OBSTACLE_STATE_LATEST_QOS = _latest_safety_state_qos(
+    deadline_ms=150, lifespan_ms=100
+)
+HAZARD_STATE_LATEST_QOS = _latest_safety_state_qos(
+    deadline_ms=150, lifespan_ms=100
+)
+
+
 @dataclass(frozen=True)
 class ReceivedMessage:
     """One DDS message plus both local receipt clocks."""
@@ -83,6 +113,30 @@ def capture(message: object, *, received_ros_ns: int, received_steady_ns: int) -
     """Deep-copy callback data so a later callback cannot mutate cached evidence."""
 
     return ReceivedMessage(copy.deepcopy(message), received_ros_ns, received_steady_ns)
+
+
+def healthy_vehicle_state_can_wait_for_clock(
+    message: VehicleState,
+    now_ros_ns: int,
+) -> bool:
+    """判断健康车辆状态是否只因跨 topic 顺序而领先本地仿真时钟。
+
+    该函数只判断消息本身的健康和时间质量，不判断当前 session/backend
+    身份；调用方必须在暂存前完成自己的身份匹配。故障、执行器不可用或
+    MODE_FAULT 绝不能进入等待槽，必须立即让正式安全缓存失效。
+    """
+
+    freshness = message.freshness
+    return bool(
+        time_from_msg(freshness.generated_stamp) > now_ros_ns
+        and message.status.success
+        and message.drive_available
+        and message.steering_available
+        and message.brake_available
+        and message.motion_mode != VehicleState.MODE_FAULT
+        and not message.faults
+        and freshness_time_quality_valid(freshness)
+    )
 
 
 def epoch_matches(context, expected_epoch: SessionEpoch) -> bool:

@@ -64,7 +64,9 @@ class SessionManager(LifecycleNode):
                 "transport/session_state",
                 lease_qos(deadline_ms=200, lifespan_ms=100),
             )
-            self._timer = self.create_timer(0.1, self._publish_state, clock=self._steady_clock)
+            # 发布周期明显短于 100 ms 的会话年龄上限，给 DDS 和线程调度
+            # 留出余量，避免恰好在边界时被安全消费者判为失效。
+            self._timer = self.create_timer(0.05, self._publish_state, clock=self._steady_clock)
             return super().on_configure(state)
         except (ProfileError, ValueError, RuntimeError) as exc:
             self.get_logger().error(f"session_manager configuration rejected: {exc}")

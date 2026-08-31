@@ -89,6 +89,21 @@ def stream_qos(*, depth: int, deadline_ms: int = 0, lifespan_ms: int = 0) -> QoS
     )
 
 
+def state_snapshot_qos() -> QoSProfile:
+    """构造可靠、瞬态本地、只保留最新一条的权威状态 QoS。
+
+    这种 QoS 让新打开或重连的上位机立即拿到机器人真实状态，不需要在界面内部维护
+    第二套任务状态机。它仅适用于显示/状态快照，不能替代短租约授权。
+    """
+
+    return QoSProfile(
+        history=QoSHistoryPolicy.KEEP_LAST,
+        depth=1,
+        reliability=QoSReliabilityPolicy.RELIABLE,
+        durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
+    )
+
+
 def clock_qos() -> QoSProfile:
     """Use the ROS clock transport profile; safety expiry uses steady time below."""
     return QoSProfile(
@@ -224,6 +239,18 @@ def set_result(target: ResultStatus, *, success: bool, domain: str, code: int, d
         ("BACKEND", 3): (ResultCode.SEVERITY_ERROR, True, ResultCode.RECOVERY_RETRY),
         ("BACKEND", 4): (ResultCode.SEVERITY_ERROR, False, ResultCode.RECOVERY_RECONFIGURE),
         ("BACKEND", 5): (ResultCode.SEVERITY_CRITICAL, False, ResultCode.RECOVERY_OPERATOR),
+        ("MISSION", 1): (ResultCode.SEVERITY_ERROR, False, ResultCode.RECOVERY_OPERATOR),
+        ("MISSION", 2): (ResultCode.SEVERITY_WARNING, True, ResultCode.RECOVERY_RETRY),
+        ("MISSION", 3): (ResultCode.SEVERITY_ERROR, False, ResultCode.RECOVERY_OPERATOR),
+        ("MISSION", 4): (ResultCode.SEVERITY_ERROR, False, ResultCode.RECOVERY_RECONFIGURE),
+        ("MISSION", 5): (ResultCode.SEVERITY_WARNING, False, ResultCode.RECOVERY_OPERATOR),
+        ("MISSION", 6): (ResultCode.SEVERITY_ERROR, False, ResultCode.RECOVERY_OPERATOR),
+        ("COMMON", 1): (ResultCode.SEVERITY_ERROR, False, ResultCode.RECOVERY_NONE),
+        ("COMMON", 3): (ResultCode.SEVERITY_WARNING, True, ResultCode.RECOVERY_RETRY),
+        ("COMMON", 4): (ResultCode.SEVERITY_ERROR, False, ResultCode.RECOVERY_OPERATOR),
+        ("COMMON", 5): (ResultCode.SEVERITY_ERROR, False, ResultCode.RECOVERY_OPERATOR),
+        ("COMMON", 6): (ResultCode.SEVERITY_ERROR, False, ResultCode.RECOVERY_RECONFIGURE),
+        ("COMMON", 8): (ResultCode.SEVERITY_ERROR, True, ResultCode.RECOVERY_RESTART),
     }
     severity, retryable, recovery = catalog.get(
         (domain, code),

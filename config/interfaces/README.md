@@ -14,11 +14,13 @@ Files:
 
 `topic_manifest.yaml` is the complete BL-03 endpoint contract, while the current
 `src/dg202604_interfaces` inventory is the first implementation batch. Every endpoint carries an
-`implementation_status`: `IMPLEMENTED_P0` means its type is available now (or is a standard ROS 2
-type), and `DEFERRED_BATCH_2` means the semantic contract is frozen but its custom IDL is
-intentionally deferred. Deferred endpoints also name their reason and the gate that must create
-the type before a dependent node is implemented. Interface inventory checks must require types
-only for implemented endpoints and must report, rather than fail, declared deferrals.
+`implementation_status`: `IMPLEMENTED_P0` means its type is available in the initial interface
+batch (or is a standard ROS 2 type), `IMPLEMENTED_P1` means a later P1 internal boundary has
+been implemented and is available to the current runtime, and `DEFERRED_BATCH_2` means the
+semantic contract is frozen but its custom IDL is intentionally deferred. Deferred endpoints
+also name their reason and the gate that must create the type before a dependent node is
+implemented. Interface inventory checks must require types only for implemented endpoints and
+must report, rather than fail, declared deferrals.
 The same implementation-status and transport-resolution rules apply to `rpc_endpoints`; their
 `kind` selects `service_default` or `action_default`, and their authoritative server and allowed
 clients are part of the contract rather than conventions hidden inside node code.

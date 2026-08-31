@@ -420,6 +420,27 @@ def _kill_pid(pid: int | None) -> None:
         pass
 
 
+def _startup_diagnostic(node: P102Probe) -> str:
+    """在启动门失败时逐项报告真实缺失证据，不改变任何通过条件。"""
+
+    session = node.session
+    clock = node.clock
+    readiness = node.readiness
+    vehicle = node.vehicle_state
+    work = node.work_state
+    return (
+        f"session={None if session is None else int(session.state)},"
+        f"clock={None if clock is None else (int(clock.state), bool(clock.status.success))},"
+        f"readiness={None if readiness is None else (bool(readiness.can_accept_start), bool(readiness.motion_ready), bool(readiness.work_ready))},"
+        f"vehicle={None if vehicle is None else (int(vehicle.context.sequence), bool(vehicle.status.success))},"
+        f"vehicle_capabilities={node.vehicle_capabilities is not None},"
+        f"work={None if work is None else (int(work.context.sequence), bool(work.status.success))},"
+        f"work_capabilities={node.work_capabilities is not None},"
+        f"vehicle_watchdog_trips={node.vehicle_trip_count},"
+        f"work_watchdog_trips={node.work_trip_count}"
+    )
+
+
 def run_probe(node: P102Probe, vehicle_pid: int | None, work_pid: int | None) -> int:
     if not _wait_until(
         node,
@@ -428,6 +449,7 @@ def run_probe(node: P102Probe, vehicle_pid: int | None, work_pid: int | None) ->
             and node.session.state == TransportSessionState.READY
             and node.clock is not None
             and node.clock.state == ClockStatus.HEALTHY
+            and node.readiness is not None
             and node.vehicle_state is not None
             and node.vehicle_capabilities is not None
             and node.work_state is not None
@@ -435,7 +457,10 @@ def run_probe(node: P102Probe, vehicle_pid: int | None, work_pid: int | None) ->
         ),
         15.0,
     ):
-        print("p1_02_runtime_probe=FAIL startup_evidence")
+        print(
+            "p1_02_runtime_probe=FAIL startup_evidence "
+            + _startup_diagnostic(node)
+        )
         return 10
     if not all(_lifecycle_active(node, name) for name in ("sim_vehicle_backend", "sim_work_backend")):
         print("p1_02_runtime_probe=FAIL lifecycle_activation")
@@ -535,7 +560,18 @@ def run_probe(node: P102Probe, vehicle_pid: int | None, work_pid: int | None) ->
 
     # P1-02 intentionally does not complete the full readiness chain.
     if node.readiness is None or node.readiness.can_accept_start or node.readiness.motion_ready or node.readiness.work_ready:
-        print("p1_02_runtime_probe=FAIL readiness_promoted_without_safety_chain")
+        readiness = node.readiness
+        fields = None if readiness is None else (
+            bool(readiness.can_accept_start),
+            bool(readiness.motion_ready),
+            bool(readiness.work_ready),
+            bool(readiness.status.success),
+            readiness.status.detail,
+        )
+        print(
+            "p1_02_runtime_probe=FAIL readiness_promoted_without_safety_chain "
+            f"readiness={fields}"
+        )
         return 24
 
     print("p1_02_runtime_probe=PASS")

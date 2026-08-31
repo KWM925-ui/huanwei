@@ -11,6 +11,7 @@ from rclpy.clock import Clock, ClockType
 from rclpy.lifecycle import LifecycleNode, TransitionCallbackReturn
 
 from ..core.backend import SessionEpoch
+from ..core.identity_clock import MonotonicMessageGuard
 from ..core.profile import ProfileConfig, ProfileError
 from .common import package_profile_paths, session_epoch_from_message, uuid_from_msg
 from .safety_ros import TRANSPORT_SESSION_QOS
@@ -38,6 +39,10 @@ class P103LifecycleNode(LifecycleNode):
         self._epoch: SessionEpoch | None = None
         self._session_subscription = None
         self._active = False
+        # 所有继承节点共享同一套 authority boot/sequence 接收边界，避免
+        # 每个节点复制一份容易漂移的乱序过滤实现。
+        self._session_message_guard = MonotonicMessageGuard()
+        # 保留两个只读诊断字段，日志可直接显示最近接受的 authority 游标。
         self._session_authority_boot_id: uuid.UUID | None = None
         self._session_sequence = 0
 
@@ -112,6 +117,7 @@ class P103LifecycleNode(LifecycleNode):
             self.destroy_subscription(self._session_subscription)
             self._session_subscription = None
         self._profile = None
+        self._session_message_guard.reset()
         self._session_authority_boot_id = None
         self._session_sequence = 0
         return super().on_cleanup(state)
@@ -119,25 +125,24 @@ class P103LifecycleNode(LifecycleNode):
     def _on_session(self, message: TransportSessionState) -> None:
         authority_boot_id = uuid_from_msg(message.context.producer_boot_id)
         sequence = int(message.context.sequence)
+        raw_epoch = (
+            uuid_from_msg(message.context.run_id),
+            uuid_from_msg(message.context.channel_session_id),
+        )
         # A late DDS sample from the previous session must not roll a node back
-        # after it has accepted a newer sample from the same authority boot.
-        # A changed authority boot is a restart boundary and is therefore
-        # accepted; the session epoch check below still determines whether the
-        # node may consume commands.
-        candidate_epoch = session_epoch_from_message(message)
-        if self._session_authority_boot_id == authority_boot_id and sequence <= self._session_sequence:
-            return
-        if (
-            self._session_authority_boot_id is not None
-            and authority_boot_id != self._session_authority_boot_id
-            and candidate_epoch == self._epoch
-        ):
-            # A producer restart must rotate the channel session.  Do not let
-            # a late sample from the old epoch become trusted merely because
-            # its producer boot ID changed.
+        # after it has accepted a newer sample.  The shared guard also rejects
+        # a producer restart that did not rotate the authority session.
+        if not self._session_message_guard.accept(authority_boot_id, sequence, raw_epoch):
+            if self._session_message_guard.same_epoch_restart(authority_boot_id, raw_epoch):
+                # producer 重启而 authority 未轮换 session 时，当前 epoch
+                # 立即退休并清空所有下游证据；旧实例不能继续驱动车辆。
+                self._session_message_guard.retire_current_epoch()
+                self._epoch = None
+                self._session_changed(None)
             return
         self._session_authority_boot_id = authority_boot_id
         self._session_sequence = sequence
+        candidate_epoch = session_epoch_from_message(message)
         new_epoch = candidate_epoch
         if new_epoch == self._epoch:
             return

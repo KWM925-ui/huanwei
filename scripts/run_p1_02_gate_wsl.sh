@@ -18,9 +18,6 @@ fi
 
 python3 "$workspace_root/scripts/validate_contracts.py" "$workspace_root"
 python3 "$workspace_root/scripts/p1_01_profile_gate.py" "$workspace_root"
-PYTHONPATH="$workspace_root/src/dg202604_runtime" \
-  python3 -m unittest discover \
-  -s "$workspace_root/src/dg202604_runtime/test" -p 'test_*.py'
 
 build_root="/tmp/dg202604_p1_02_gate"
 rm -rf -- "$build_root"
@@ -53,6 +50,12 @@ echo "p1_02_native_wsl_build=PASS"
 set +u
 source "$build_root/install/setup.bash"
 set -u
+# Python tests import generated dg202604_interfaces modules.  Run them only
+# after this gate's isolated install has been sourced, so the gate never
+# depends on an unrelated developer build or a stale global overlay.
+PYTHONPATH="$workspace_root/src/dg202604_runtime${PYTHONPATH:+:$PYTHONPATH}" \
+  python3 -m unittest discover \
+  -s "$workspace_root/src/dg202604_runtime/test" -p 'test_*.py'
 # Fast-DDS rejects domain IDs above 232; keep this isolated run in a stable
 # portable range while still avoiding a developer graph in the same domain.
 export ROS_DOMAIN_ID=$((100 + $$ % 100))

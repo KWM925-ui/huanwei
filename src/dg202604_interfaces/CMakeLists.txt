@@ -40,14 +40,19 @@ set(msg_files
   "msg/MapRef.msg"
   "msg/MapState.msg"
   "msg/MessageContext.msg"
+  "msg/MissionEdge.msg"
+  "msg/MissionPlan.msg"
   "msg/MissionPlanRef.msg"
+  "msg/MissionStep.msg"
   "msg/MissionState.msg"
   "msg/MissionStepResult.msg"
   "msg/MotionLimits.msg"
+  "msg/NavigateStep.msg"
   "msg/ObstacleTrack.msg"
   "msg/ObstacleTrackArray.msg"
   "msg/PerceptionCapabilities.msg"
   "msg/RejectedCandidateSummary.msg"
+  "msg/ReturnHomeStep.msg"
   "msg/RequestContext.msg"
   "msg/ResultCode.msg"
   "msg/ResultStatus.msg"
@@ -71,10 +76,14 @@ set(msg_files
   "msg/WorkDeviceCapabilities.msg"
   "msg/WorkDeviceState.msg"
   "msg/WorkSafetyLimits.msg"
+  "msg/CleanTargetStep.msg"
+  "msg/CoverageCleanStep.msg"
+  "msg/WaitStep.msg"
 )
 
 set(srv_files
   "srv/EstablishTransportSession.srv"
+  "srv/GetMissionPlan.srv"
   "srv/MissionControl.srv"
   "srv/ResetSafety.srv"
   "srv/UpdateSemanticTargetState.srv"
@@ -82,6 +91,10 @@ set(srv_files
 
 set(action_files
   "action/ExecuteMission.action"
+  "action/NavigateToPose.action"
+  "action/FollowTrajectory.action"
+  "action/ExecuteCoverage.action"
+  "action/CleanTarget.action"
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}

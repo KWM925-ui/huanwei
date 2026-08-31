@@ -1,0 +1,48 @@
+# 覆盖清扫执行器的长任务接口。
+# 区域边界和禁行区由 map/area 资源解析；本 Goal 不携带任意脚本或底盘命令。
+dg202604_interfaces/RequestContext request
+unique_identifier_msgs/UUID mission_id
+unique_identifier_msgs/UUID step_id
+unique_identifier_msgs/UUID task_id
+dg202604_interfaces/MissionPlanRef mission_plan
+dg202604_interfaces/MapRef map
+dg202604_interfaces/CoverageCleanStep step
+---
+# 覆盖结果必须同时给出面积分子，不能只返回一个“完成百分比”。
+uint8 COMPLETED=1
+uint8 PARTIALLY_COMPLETED=2
+uint8 UNREACHABLE=3
+uint8 CANCELED=4
+uint8 STOPPED=5
+uint8 SAFETY_STOPPED=6
+uint8 FAILED=7
+
+uint8 outcome
+dg202604_interfaces/ResultStatus status
+float32 target_area_m2
+float32 completed_area_m2
+float32 reachable_area_m2
+float32 omitted_area_m2
+float32 duplicated_area_m2
+dg202604_interfaces/IncompleteMissionArea[<=64] incomplete_areas
+uint32 attempt_count
+dg202604_interfaces/EvidenceRef[<=8] evidence_refs
+---
+# 覆盖反馈的面积定义由 BL-04 固定；这里保留原始量，便于复核和重算。
+uint8 PHASE_PLANNING=1
+uint8 PHASE_APPROACHING=2
+uint8 PHASE_COVERING=3
+uint8 PHASE_VERIFYING=4
+uint8 PHASE_STOPPING=5
+
+uint8 phase
+float32 progress
+float32 target_area_m2
+float32 completed_area_m2
+float32 reachable_area_m2
+float32 omitted_area_m2
+float32 duplicated_area_m2
+string<=64 current_partition_id
+uint32 replan_count
+bool degraded
+dg202604_interfaces/ResultCode latest_event

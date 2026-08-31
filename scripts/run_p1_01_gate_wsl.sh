@@ -22,9 +22,6 @@ fi
 
 python3 "$workspace_root/scripts/validate_contracts.py" "$workspace_root"
 python3 "$workspace_root/scripts/p1_01_profile_gate.py" "$workspace_root"
-PYTHONPATH="$workspace_root/src/dg202604_runtime" \
-  python3 -m unittest discover \
-  -s "$workspace_root/src/dg202604_runtime/test" -p 'test_*.py'
 
 build_root="$(mktemp -d /tmp/dg202604_p1_01_build.XXXXXX)"
 launch_pid=""
@@ -50,6 +47,13 @@ echo "p1_01_native_wsl_build=PASS"
 set +u
 source "$build_root/install/setup.bash"
 set -u
+
+# 先 source 生成的接口包，再运行 Python 单元测试。否则测试进程看不到
+# rosidl 生成的 dg202604_interfaces，导致“构建成功但测试无法导入”的假失败。
+PYTHONPATH="$workspace_root/src/dg202604_runtime${PYTHONPATH:+:$PYTHONPATH}" \
+  python3 -m unittest discover \
+  -s "$workspace_root/src/dg202604_runtime/test" -p 'test_*.py'
+
 # Isolate discovery from any developer ROS graph already running in WSL.
 export ROS_DOMAIN_ID=$((100 + $$ % 100))
 launch_log="$build_root/p1_01_launch.log"

@@ -7,14 +7,29 @@ import unittest
 import uuid
 from pathlib import Path
 
-from dg202604_runtime.core.identity_clock import ClockGuard, ClockState, IdentityError, RunSessionAuthority
+from dg202604_interfaces.msg import TransportSessionState
+from dg202604_runtime.core.identity_clock import (
+    ClockGuard,
+    ClockState,
+    IdentityError,
+    IdentitySnapshot,
+    MonotonicMessageGuard,
+    RunSessionAuthority,
+    SessionState,
+)
 from dg202604_runtime.core.profile import ProfileConfig, ProfileError, create_lock
 from dg202604_runtime.core.readiness import ComponentEvidence, ReadinessGate
+from dg202604_runtime.nodes.clock_monitor import ClockMonitor
+from dg202604_runtime.nodes.common import set_context
 
 
 WORKSPACE = Path(__file__).resolve().parents[3]
 PROFILE_PATH = Path("config/profiles/p1_pc_sil.json")
 LOCK_PATH = Path("config/profiles/p1_pc_sil.lock.json")
+
+
+def u(number: int) -> uuid.UUID:
+    return uuid.UUID(int=number)
 
 
 class SequenceUuidFactory:
@@ -129,6 +144,141 @@ class IdentityAndClockTests(unittest.TestCase):
         self.assertEqual(guard.reset_for_new_session(new_identity).state, ClockState.WAITING_FOR_ADVANCE)
         self.assertEqual(guard.observe(1002, 2, new_identity).state, ClockState.WAITING_FOR_ADVANCE)
         self.assertEqual(guard.observe(1003, 3, new_identity).state, ClockState.HEALTHY)
+
+
+class MonotonicMessageGuardTests(unittest.TestCase):
+    """验证旧 writer/旧 session 不能回灌状态缓存。"""
+
+    def setUp(self) -> None:
+        self.guard = MonotonicMessageGuard()
+        self.boot_a = uuid.UUID(int=11)
+        self.boot_b = uuid.UUID(int=12)
+        self.epoch_a = (uuid.UUID(int=21), uuid.UUID(int=22))
+        self.epoch_b = (uuid.UUID(int=31), uuid.UUID(int=32))
+
+    def test_same_boot_requires_strictly_increasing_sequence(self) -> None:
+        self.assertTrue(self.guard.accept(self.boot_a, 1, self.epoch_a))
+        self.assertFalse(self.guard.accept(self.boot_a, 1, self.epoch_a))
+        self.assertFalse(self.guard.accept(self.boot_a, 0, self.epoch_a))
+        self.assertTrue(self.guard.accept(self.boot_a, 2, self.epoch_a))
+
+    def test_boot_restart_without_session_rotation_is_rejected(self) -> None:
+        self.assertTrue(self.guard.accept(self.boot_a, 1, self.epoch_a))
+        self.assertTrue(self.guard.same_epoch_restart(self.boot_b, self.epoch_a))
+        self.guard.retire_current_epoch()
+        self.assertFalse(self.guard.accept(self.boot_b, 1, self.epoch_a))
+        self.assertEqual(self.guard.cursor.producer_boot_id, self.boot_a)
+
+    def test_old_epoch_is_retired_after_new_epoch_is_accepted(self) -> None:
+        self.assertTrue(self.guard.accept(self.boot_a, 1, self.epoch_a))
+        self.assertTrue(self.guard.accept(self.boot_b, 1, self.epoch_b))
+        self.assertFalse(self.guard.accept(self.boot_a, 2, self.epoch_a))
+        self.assertFalse(self.guard.accept(self.boot_b, 2, self.epoch_a))
+
+
+class ClockMonitorSessionRecoveryTests(unittest.TestCase):
+    """验证 clock_monitor 不把旧 ClockGuard 观测带入新 session。"""
+
+    def setUp(self) -> None:
+        self.authority_boot_a = u(41)
+        self.authority_boot_b = u(42)
+        self.clock_monitor_boot = u(43)
+        self.old_epoch = (u(51), u(52))
+        self.new_epoch = (u(61), u(62))
+        self.old_identity = IdentitySnapshot(
+            run_id=self.old_epoch[0],
+            producer_boot_id=self.clock_monitor_boot,
+            channel_session_id=self.old_epoch[1],
+            run_generation=1,
+            session_generation=1,
+            state=SessionState.READY,
+            reason="test",
+        )
+
+    def _session_message(
+        self,
+        authority_boot: uuid.UUID,
+        epoch: tuple[uuid.UUID, uuid.UUID],
+        sequence: int,
+        *,
+        ready: bool = True,
+    ) -> TransportSessionState:
+        message = TransportSessionState()
+        set_context(
+            message.context,
+            run_id=epoch[0],
+            producer_boot_id=authority_boot,
+            channel_session_id=epoch[1],
+            sequence=sequence,
+            source="session_manager",
+        )
+        message.state = (
+            TransportSessionState.READY
+            if ready
+            else TransportSessionState.CLOSED
+        )
+        return message
+
+    def _monitor(self, *, latched: bool = False) -> ClockMonitor:
+        # 只调用 _on_session，不启动 ROS graph；其输入和状态均为真实
+        # 消息/核心对象，足以覆盖 producer 重启恢复分支。
+        monitor = object.__new__(ClockMonitor)
+        monitor._identity = self.old_identity
+        monitor._producer_boot_id = self.clock_monitor_boot
+        monitor._guard = ClockGuard(100)
+        monitor._guard.observe(1000, 0, self.old_identity)
+        monitor._guard.observe(1001, 1, self.old_identity)
+        if latched:
+            monitor._guard.tick(101, self.old_identity)
+        monitor._session_message_guard = MonotonicMessageGuard()
+        monitor._session_message_guard.accept(
+            self.authority_boot_a, 1, self.old_epoch
+        )
+        monitor._clock_guard_reset_required = False
+        monitor._active = False
+        return monitor
+
+    def test_restart_then_new_session_clears_healthy_observation(self) -> None:
+        monitor = self._monitor()
+        monitor._on_session(
+            self._session_message(
+                self.authority_boot_b, self.old_epoch, 1
+            )
+        )
+        self.assertIsNone(monitor._identity)
+        self.assertTrue(monitor._clock_guard_reset_required)
+
+        monitor._on_session(
+            self._session_message(
+                self.authority_boot_b, self.new_epoch, 1
+            )
+        )
+        self.assertIsNotNone(monitor._identity)
+        self.assertFalse(monitor._clock_guard_reset_required)
+        snapshot = monitor._guard.snapshot()
+        self.assertEqual(snapshot.state, ClockState.WAITING_FOR_ADVANCE)
+        self.assertIsNone(snapshot.last_ros_time_ns)
+        self.assertIsNone(snapshot.last_steady_time_ns)
+
+    def test_restart_then_new_session_rearms_latched_guard(self) -> None:
+        monitor = self._monitor(latched=True)
+        self.assertEqual(
+            monitor._guard.snapshot().state, ClockState.STALL_LATCHED
+        )
+        monitor._on_session(
+            self._session_message(
+                self.authority_boot_b, self.old_epoch, 1
+            )
+        )
+        monitor._on_session(
+            self._session_message(
+                self.authority_boot_b, self.new_epoch, 1
+            )
+        )
+        self.assertEqual(
+            monitor._guard.snapshot().state, ClockState.WAITING_FOR_ADVANCE
+        )
+        self.assertFalse(monitor._clock_guard_reset_required)
 
 
 class ReadinessTests(unittest.TestCase):

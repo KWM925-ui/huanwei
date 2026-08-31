@@ -1,6 +1,6 @@
 # dg202604_interfaces
 
-This package contains the first bounded ROS 2 Humble interface baseline for
+This package contains the bounded ROS 2 Humble interface baseline for
 the DG-202604 sanitation vehicle. It intentionally contains no nodes, launch
 files, simulator plugins, hardware protocol bytes, or algorithm code.
 
@@ -32,6 +32,12 @@ files, simulator plugins, hardware protocol bytes, or algorithm code.
 - `ExecuteMission.Result` carries bounded per-step results and bounded
   unfinished area/target records. Their structured `ResultCode` values, not
   free-text detail, are the stable reason authority for partial or failed work.
+- `MissionPlan` is a typed, immutable plan snapshot. Its step envelope must
+  select exactly one registered step variant; arbitrary JSON and vehicle
+  commands are not part of the plan contract.
+- `FollowTrajectory.action` is an internal ROS 2 boundary. It carries a
+  navigation identity and typed target step, never a vehicle command; only the
+  trajectory controller may turn it into a candidate command.
 
 Every terminal mission result must contain one `MissionStepResult` for each
 step that entered execution, keyed by the immutable plan's `step_id`; a step ID
@@ -59,11 +65,14 @@ receive time quality without changing standard sensor messages.
 
 ## Deferred interfaces
 
-The following are deliberately outside this first package revision:
+The following remain deliberately outside this first package revision:
 
-- full typed mission-plan DSL and plan-store actions/services;
+- natural-language/task compiler (`PrepareMission`) and plan write workflow;
 - recognized speech and schedule management;
-- navigation, coverage, target-cleaning, and map-management actions;
+- map-building and map-management actions, plus the implementations of the
+  navigation, coverage, and target-cleaning Action servers. The three task
+  Action IDLs are frozen in this revision; their adapters and executors remain
+  deferred until the corresponding P1 behavior is implemented;
 - segmentation-mask payload transport;
 - custom energy and diagnostic aggregate messages when standard types suffice;
 - all arm, end-effector, trajectory, and grasping interfaces.

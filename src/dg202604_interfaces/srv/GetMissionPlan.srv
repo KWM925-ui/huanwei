@@ -1,0 +1,7 @@
+# 只读获取已经校验的不可变计划快照；本接口没有写入能力。
+dg202604_interfaces/RequestContext request
+dg202604_interfaces/MissionPlanRef mission_plan
+---
+bool has_mission_plan
+dg202604_interfaces/MissionPlan mission_plan
+dg202604_interfaces/ResultStatus status

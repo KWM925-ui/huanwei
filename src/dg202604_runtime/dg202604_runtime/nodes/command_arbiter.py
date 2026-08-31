@@ -44,7 +44,9 @@ class CommandArbiterNode(P103LifecycleNode):
     def __init__(self) -> None:
         super().__init__("command_arbiter")
         self._publisher = None
-        self._subscriptions = []
+        # 领域订阅不能复用 rclpy.Node 的内部 ``_subscriptions`` 列表。
+        # Node 依靠该列表把 DDS 实体交给 executor 调度。
+        self._domain_subscriptions = []
         self._arbiter: CommandArbiter | None = None
         self._readiness: ReceivedMessage | None = None
         self._execution: ReceivedMessage | None = None
@@ -64,7 +66,7 @@ class CommandArbiterNode(P103LifecycleNode):
             "vehicle/command_selected",
             VEHICLE_SELECTED_QOS,
         )
-        self._subscriptions = [
+        self._domain_subscriptions = [
             self.create_subscription(
                 SystemReadiness,
                 "system/readiness",
@@ -86,9 +88,9 @@ class CommandArbiterNode(P103LifecycleNode):
         ]
 
     def _cleanup_component(self) -> None:
-        for subscription in self._subscriptions:
+        for subscription in self._domain_subscriptions:
             self.destroy_subscription(subscription)
-        self._subscriptions = []
+        self._domain_subscriptions = []
         if self._publisher is not None:
             self.destroy_publisher(self._publisher)
             self._publisher = None

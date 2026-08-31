@@ -20,6 +20,7 @@ from pathlib import Path
 import rclpy
 from ament_index_python.packages import get_package_prefix
 from dg202604_interfaces.msg import ClockStatus, SystemReadiness, TransportSessionState
+from rcl_interfaces.msg import Log
 from rclpy.node import Node
 from rclpy.qos import (
     QoSDurabilityPolicy,
@@ -51,6 +52,7 @@ class RuntimeProbe(Node):
         self.stall_latched_seen = False
         self.backjump_latched_seen = False
         self.readiness_granted_seen = False
+        self.rosout: list[str] = []
         self._clock_publisher = self.create_publisher(Clock, "/clock", 10)
         self.create_timer(0.05, self._publish_clock)
         self.create_subscription(
@@ -71,6 +73,7 @@ class RuntimeProbe(Node):
             self._on_readiness,
             LEASE_QOS,
         )
+        self.create_subscription(Log, "/rosout", self._on_rosout, 10)
 
     def _publish_clock(self) -> None:
         if not self._publishing:
@@ -95,6 +98,10 @@ class RuntimeProbe(Node):
         self.readiness_granted_seen |= bool(
             message.can_accept_start or message.motion_ready or message.work_ready
         )
+
+    def _on_rosout(self, message: Log) -> None:
+        if message.level >= Log.ERROR:
+            self.rosout.append(f"{message.name}: {message.msg}")
 
     def pause_clock(self) -> None:
         """Stop publishing without stopping the steady-clock watchdog."""
@@ -311,14 +318,27 @@ def _run_manager_restart_probe(node: RuntimeProbe) -> int:
         def start(name: str) -> None:
             stream = log_paths[name].open("ab")
             log_streams[name] = stream
+            # 重启探针只验证 P1-01 基础设施；不启动尚未参与本门禁的后端。
+            args = [str(executables[name]), "--ros-args", "-p", "use_sim_time:=true"]
+            if name == "system_manager":
+                args.extend(["-p", "enable_backends:=false"])
             processes[name] = subprocess.Popen(
-                [str(executables[name]), "--ros-args", "-p", "use_sim_time:=true"],
+                args,
                 stdout=stream,
                 stderr=subprocess.STDOUT,
             )
 
         def dump_logs(label: str) -> None:
             print(f"--- manager restart logs: {label} ---")
+            # 进程无日志时仍要暴露启动状态，便于区分“未启动”和“未发布”。
+            for name, process in processes.items():
+                pid = process.pid if process is not None else None
+                returncode = process.poll() if process is not None else None
+                print(f"{name}_pid={pid},returncode={returncode},executable={executables[name]}")
+            print(f"graph_nodes={node.get_node_names_and_namespaces()}")
+            print(f"graph_topics={node.get_topic_names_and_types()}")
+            print(f"graph_services={node.get_service_names_and_types()}")
+            print(f"rosout_errors={node.rosout[-20:]}")
             for stream in log_streams.values():
                 stream.flush()
             for name, path in log_paths.items():

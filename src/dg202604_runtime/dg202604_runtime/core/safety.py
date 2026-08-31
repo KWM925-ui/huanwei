@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from enum import IntEnum
 
 from .backend import (
     MotionLimitValues,
@@ -61,6 +62,18 @@ class SafetyDecision:
     code: int
     detail: str
     expires_at_steady_ns: int | None = None
+    cause: "SafetyDecisionCause" = None
+
+    def __post_init__(self) -> None:
+        if self.cause is None:
+            object.__setattr__(self, "cause", SafetyDecisionCause.GENERAL)
+
+
+class SafetyDecisionCause(IntEnum):
+    """区分拒绝来自独立安全证据还是命令自身时间窗。"""
+
+    GENERAL = 0
+    COMMAND_TIMING = 1
 
 
 @dataclass(frozen=True)
@@ -682,11 +695,8 @@ def authorize_vehicle(
     )
     if not timing.accepted:
         return timing
-    validation = validate_vehicle_command(
-        selected.payload,
-        _tighten_motion_limits(vehicle_limits, permit.motion_limits),
-        vehicle_config,
-    )
+    effective_limits = tighten_motion_limits(vehicle_limits, permit.motion_limits)
+    validation = validate_vehicle_command(selected.payload, effective_limits, vehicle_config)
     if not validation.valid:
         return _validation_decision(validation)
     return SafetyDecision(
@@ -847,7 +857,12 @@ def _validate_command_timing(
     hop_age_cap_ns: int | None,
 ) -> SafetyDecision:
     if not time_quality_valid:
-        return _deny("TRANSPORT", 5, "command time quality is invalid")
+        return _deny(
+            "TRANSPORT",
+            5,
+            "command time quality is invalid",
+            cause=SafetyDecisionCause.COMMAND_TIMING,
+        )
     _require_nonnegative(now_ros_ns, "now_ros_ns")
     _require_nonnegative(now_steady_ns, "now_steady_ns")
     if any(
@@ -866,26 +881,51 @@ def _validate_command_timing(
         or received_ros_ns <= 0
         or received_steady_ns < 0
     ):
-        return _deny("TRANSPORT", 3, "command freshness metadata is invalid")
+        return _deny(
+            "TRANSPORT",
+            3,
+            "command freshness metadata is invalid",
+            cause=SafetyDecisionCause.COMMAND_TIMING,
+        )
     receipt_origin_age = received_ros_ns - generated_ros_ns
     current_origin_age = now_ros_ns - generated_ros_ns
     elapsed_steady = now_steady_ns - received_steady_ns
     if receipt_origin_age < 0 or current_origin_age < 0 or elapsed_steady < 0:
-        return _deny("TRANSPORT", 3, "command timestamp is from the future")
+        return _deny(
+            "TRANSPORT",
+            3,
+            "command timestamp is from the future",
+            cause=SafetyDecisionCause.COMMAND_TIMING,
+        )
     if receipt_origin_age > min(max_transport_age_ns, origin_age_cap_ns) or current_origin_age > min(
         max_transport_age_ns, origin_age_cap_ns
     ):
-        return _deny("TRANSPORT", 3, "command origin age is outside its bound")
+        return _deny(
+            "TRANSPORT",
+            3,
+            "command origin age is outside its bound",
+            cause=SafetyDecisionCause.COMMAND_TIMING,
+        )
     if hop_age_cap_ns is not None and elapsed_steady > hop_age_cap_ns:
-        return _deny("TRANSPORT", 3, "command transport hop is stale")
+        return _deny(
+            "TRANSPORT",
+            3,
+            "command transport hop is stale",
+            cause=SafetyDecisionCause.COMMAND_TIMING,
+        )
     total_age = max(current_origin_age, receipt_origin_age + elapsed_steady)
     remaining = min(valid_for_ns, valid_for_cap_ns) - total_age
     if remaining <= 0:
-        return _deny("SAFETY", 8, "command valid_for has expired")
+        return _deny(
+            "SAFETY",
+            8,
+            "command valid_for has expired",
+            cause=SafetyDecisionCause.COMMAND_TIMING,
+        )
     return SafetyDecision(True, "COMMON", 0, "command timing valid", now_steady_ns + remaining)
 
 
-def _tighten_motion_limits(base: MotionLimitValues, permit: MotionLimitValues) -> MotionLimitValues:
+def tighten_motion_limits(base: MotionLimitValues, permit: MotionLimitValues) -> MotionLimitValues:
     """Intersect valid fields; a permit can never widen a backend limit."""
 
     def cap(bit: int, base_value: float, permit_value: float) -> tuple[int, float]:
@@ -916,6 +956,11 @@ def _tighten_motion_limits(base: MotionLimitValues, permit: MotionLimitValues) -
         values[4][1],
         values[5][1],
     )
+
+
+# Keep the old private name for local callers while exposing the operation to
+# ROS adapters that must report the exact limits applied to a command.
+_tighten_motion_limits = tighten_motion_limits
 
 
 def _tighten_work_limits(base: WorkLimitValues, permit: WorkLimitValues) -> WorkLimitValues:
@@ -964,8 +1009,14 @@ def _ok(detail: str) -> SafetyDecision:
     return SafetyDecision(True, "COMMON", 0, detail)
 
 
-def _deny(domain: str, code: int, detail: str) -> SafetyDecision:
-    return SafetyDecision(False, domain, code, detail)
+def _deny(
+    domain: str,
+    code: int,
+    detail: str,
+    *,
+    cause: SafetyDecisionCause = SafetyDecisionCause.GENERAL,
+) -> SafetyDecision:
+    return SafetyDecision(False, domain, code, detail, cause=cause)
 
 
 def _earliest_expiry(*decisions: SafetyDecision) -> int:

@@ -36,7 +36,7 @@ from .safety_ros import (
     SYSTEM_READINESS_QOS,
     WORK_AUTHORIZED_QOS,
     WORK_CANDIDATE_QOS,
-    WORK_STATE_QOS,
+    WORK_STATE_LATEST_QOS,
     ReceivedMessage,
     capture,
     execution_lease,
@@ -53,7 +53,9 @@ class WorkSafetyInterlockNode(P103LifecycleNode):
     def __init__(self) -> None:
         super().__init__("work_safety_interlock")
         self._publisher = None
-        self._subscriptions = []
+        # 领域订阅不能复用 rclpy.Node 的内部 ``_subscriptions`` 列表。
+        # Node 依靠该列表把 DDS 实体交给 executor 调度。
+        self._domain_subscriptions = []
         self._readiness: ReceivedMessage | None = None
         self._execution: ReceivedMessage | None = None
         self._permit: ReceivedMessage | None = None
@@ -84,7 +86,7 @@ class WorkSafetyInterlockNode(P103LifecycleNode):
             "work/cleaning_command_authorized",
             WORK_AUTHORIZED_QOS,
         )
-        self._subscriptions = [
+        self._domain_subscriptions = [
             self.create_subscription(
                 SystemReadiness, "system/readiness", self._on_readiness,
                 SYSTEM_READINESS_QOS,
@@ -101,7 +103,10 @@ class WorkSafetyInterlockNode(P103LifecycleNode):
                 WORK_CANDIDATE_QOS,
             ),
             self.create_subscription(
-                WorkDeviceState, "work/state", self._on_work_state, WORK_STATE_QOS
+                WorkDeviceState,
+                "work/state",
+                self._on_work_state,
+                WORK_STATE_LATEST_QOS,
             ),
             self.create_subscription(
                 WorkDeviceCapabilities, "work/capabilities", self._on_capabilities,
@@ -110,9 +115,9 @@ class WorkSafetyInterlockNode(P103LifecycleNode):
         ]
 
     def _cleanup_component(self) -> None:
-        for subscription in self._subscriptions:
+        for subscription in self._domain_subscriptions:
             self.destroy_subscription(subscription)
-        self._subscriptions = []
+        self._domain_subscriptions = []
         if self._publisher is not None:
             self.destroy_publisher(self._publisher)
             self._publisher = None
@@ -165,6 +170,34 @@ class WorkSafetyInterlockNode(P103LifecycleNode):
 
     def _on_capabilities(self, message: WorkDeviceCapabilities) -> None:
         self._capabilities = copy.deepcopy(message)
+        if not message.status.success or message.device_id != self._config.device_id:
+            return
+        try:
+            supported_modes = tuple(int(mode) for mode in message.supported_modes)
+            supported_fields = int(message.supported_command_fields)
+            self._config = WorkValidationConfig(
+                device_id=message.device_id,
+                supported_modes=supported_modes,
+                supported_command_fields=supported_fields,
+                max_brush_intensity=min(self._config.max_brush_intensity, float(message.max_brush_intensity)),
+                max_suction_intensity=min(self._config.max_suction_intensity, float(message.max_suction_intensity)),
+                max_spray_intensity=min(self._config.max_spray_intensity, float(message.max_spray_intensity)),
+            )
+            self._limits = WorkLimitValues(
+                decision=2,
+                work_enable=True,
+                allowed_modes_mask=sum(1 << mode for mode in supported_modes),
+                max_brush_intensity=self._config.max_brush_intensity,
+                max_suction_intensity=self._config.max_suction_intensity,
+                max_spray_intensity=self._config.max_spray_intensity,
+                stop_on_capacity_full=True,
+                limit_revision=max(1, int(message.metadata.revision)),
+            )
+        except (TypeError, ValueError, OverflowError):
+            return
+        # Re-check a buffered candidate immediately after the backend
+        # capability boundary changes; do not wait for a new command sample.
+        self._evaluate_and_publish()
 
     def _evaluate_and_publish(self) -> None:
         if not self._active or self._publisher is None or not self._publisher.is_activated:
@@ -259,8 +292,6 @@ class WorkSafetyInterlockNode(P103LifecycleNode):
             detail="work command passed readiness, execution, and safety interlocks",
         )
         self._publisher.publish(message)
-        self._has_published_command = False
-        self._last_forward_key = None
         self._has_published_command = True
 
     def _publish_safe_off(self, received: ReceivedMessage, detail: str) -> None:
@@ -300,7 +331,7 @@ class WorkSafetyInterlockNode(P103LifecycleNode):
             | CleaningCommand.VALID_BRUSH_INTENSITY
             | CleaningCommand.VALID_STOP_ON_CAPACITY_FULL
         )
-        message.command.device_id = "sim_cleaner"
+        message.command.device_id = self._config.device_id
         message.command.enable = False
         message.command.mode = CleaningCommand.MODE_OFF
         message.command.brush_intensity = 0.0

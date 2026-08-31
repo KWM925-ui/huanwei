@@ -1,0 +1,95 @@
+<?xml version="1.0"?>
+<!--
+  DG-202604 P1 Foxglove 可视化模型。
+
+  该 URDF 只把 Gazebo SDF 的外形映射到 base_link 子坐标系，供
+  robot_state_publisher 和 Foxglove 3D 面板显示。车辆动力学、转向、轮速、
+  碰撞和验收证据仍以 models/dg202604_ackermann/model.sdf 为唯一来源。
+  车轮使用 fixed joint，避免把 Gazebo universal joint 的单轴 JointState
+  错误解释成完整的阿克曼转向与滚动状态。
+-->
+<robot name="dg202604_ackermann_visualization">
+  <material name="chassis_green">
+    <color rgba="0.20 0.55 0.20 1.0"/>
+  </material>
+  <material name="wheel_black">
+    <color rgba="0.08 0.08 0.08 1.0"/>
+  </material>
+  <material name="steering_dark">
+    <color rgba="0.20 0.20 0.20 1.0"/>
+  </material>
+
+  <link name="base_link">
+    <visual name="chassis_visual">
+      <geometry>
+        <box size="1.50 0.90 0.30"/>
+      </geometry>
+      <material name="chassis_green"/>
+    </visual>
+  </link>
+
+  <link name="front_left_wheel_visual">
+    <visual>
+      <origin rpy="1.57079632679 0 0"/>
+      <geometry><cylinder radius="0.15" length="0.08"/></geometry>
+      <material name="wheel_black"/>
+    </visual>
+  </link>
+  <joint name="front_left_wheel_visual_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="front_left_wheel_visual"/>
+    <origin xyz="0.30 0.45 -0.15"/>
+  </joint>
+
+  <link name="front_right_wheel_visual">
+    <visual>
+      <origin rpy="1.57079632679 0 0"/>
+      <geometry><cylinder radius="0.15" length="0.08"/></geometry>
+      <material name="wheel_black"/>
+    </visual>
+  </link>
+  <joint name="front_right_wheel_visual_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="front_right_wheel_visual"/>
+    <origin xyz="0.30 -0.45 -0.15"/>
+  </joint>
+
+  <link name="rear_left_wheel_visual">
+    <visual>
+      <origin rpy="1.57079632679 0 0"/>
+      <geometry><cylinder radius="0.15" length="0.08"/></geometry>
+      <material name="wheel_black"/>
+    </visual>
+  </link>
+  <joint name="rear_left_wheel_visual_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="rear_left_wheel_visual"/>
+    <origin xyz="-0.30 0.45 -0.15"/>
+  </joint>
+
+  <link name="rear_right_wheel_visual">
+    <visual>
+      <origin rpy="1.57079632679 0 0"/>
+      <geometry><cylinder radius="0.15" length="0.08"/></geometry>
+      <material name="wheel_black"/>
+    </visual>
+  </link>
+  <joint name="rear_right_wheel_visual_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="rear_right_wheel_visual"/>
+    <origin xyz="-0.30 -0.45 -0.15"/>
+  </joint>
+
+  <link name="steering_wheel_visual">
+    <visual>
+      <origin rpy="1.57079632679 0 0"/>
+      <geometry><cylinder radius="0.08" length="0.03"/></geometry>
+      <material name="steering_dark"/>
+    </visual>
+  </link>
+  <joint name="steering_wheel_visual_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="steering_wheel_visual"/>
+    <origin xyz="0.30 0 0.18"/>
+  </joint>
+</robot>

@@ -1,0 +1,46 @@
+# 导航执行器的长任务接口。
+# task_executor 只传递已经校验的步骤；导航执行器负责路径和局部避障的领域反馈。
+# 车辆候选命令若由具体 provider 产生，仍必须经过 command_arbiter、safety_gate
+# 和 vehicle_backend，导航执行器本身不绕过这条安全链。
+dg202604_interfaces/RequestContext request
+unique_identifier_msgs/UUID mission_id
+unique_identifier_msgs/UUID step_id
+unique_identifier_msgs/UUID task_id
+dg202604_interfaces/MissionPlanRef mission_plan
+dg202604_interfaces/MapRef map
+dg202604_interfaces/NavigateStep step
+---
+# outcome 是本 Action 的稳定结果；ResultStatus.code 承载机器可判断的失败原因。
+uint8 COMPLETED=1
+uint8 PARTIALLY_COMPLETED=2
+uint8 UNREACHABLE=3
+uint8 CANCELED=4
+uint8 STOPPED=5
+uint8 SAFETY_STOPPED=6
+uint8 FAILED=7
+
+uint8 outcome
+dg202604_interfaces/ResultStatus status
+bool has_final_pose
+geometry_msgs/PoseStamped final_pose
+bool has_error_metrics
+float32 position_error_m
+float32 yaw_error_rad
+float32 path_length_m
+uint32 replan_count
+uint32 attempt_count
+dg202604_interfaces/EvidenceRef[<=8] evidence_refs
+---
+# feedback 只用于显示过程，不改变任务状态的权威来源。
+uint8 PHASE_APPROACHING=1
+uint8 PHASE_TRACKING=2
+uint8 PHASE_FINAL_ALIGN=3
+uint8 PHASE_BLOCKED=4
+uint8 PHASE_STOPPING=5
+
+uint8 phase
+float32 progress
+float32 distance_remaining_m
+uint32 replan_count
+bool degraded
+dg202604_interfaces/ResultCode latest_event

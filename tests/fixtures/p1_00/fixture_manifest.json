@@ -13,13 +13,13 @@
     "package_version": "0.1.0",
     "idl_source_tree": {
       "algorithm": "sha256(canonical-json([{path,sha256}]))",
-      "file_count": 64,
-      "sha256": "0682348c55cc4c199195be0189de6ecc37f137276ac370ff3580d785235e93af"
+      "file_count": 76,
+      "sha256": "caa5ee0a3cf658583d7a3fb9f106a8b0ea392d175402d8f0c2561bb595cafa19"
     },
     "machine_manifest_tree": {
       "algorithm": "sha256(canonical-json([{path,sha256}]))",
       "file_count": 6,
-      "sha256": "57de758ae5cd3dfd29798b8f4d9a8b2d50c59585996d13e47b2ccb38d720b94e"
+      "sha256": "5198ba1889e50cc6d979969b47117adb28d57e30b93927dae7583b04edfa9eea"
     }
   },
   "session": {

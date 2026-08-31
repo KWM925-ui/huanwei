@@ -1,0 +1,38 @@
+schema_version: 1.0.0
+model_id: dg202604_ackermann
+model_revision: 1.0.0
+scope: P1_SIMULATION_ONLY
+
+# 这份清单把 P1 Gazebo 夹具中会影响运动学复现的参数集中登记。
+# 它不是实体底盘参数，也不能用来宣称真实车辆已经达到这些能力。
+geometry:
+  wheelbase_m: 0.60
+  track_width_m: 0.90
+  wheel_radius_m: 0.15
+  body_length_m: 1.50
+  body_width_m: 0.90
+
+limits:
+  max_front_wheel_angle_rad: 0.65
+  max_front_wheel_angle_rate_radps: 1.0
+  max_forward_speed_mps: 1.0
+  max_reverse_speed_mps: 0.5
+  max_acceleration_mps2: 0.8
+  max_deceleration_mps2: 1.5
+  # P1 的安全停车行为由命令 TTL、零命令和 Gazebo 执行器共同形成。
+  # 这里登记的是仿真验收使用的保守减速度预算，不等于实体制动实测值。
+  braking_model: "simulator_pid_and_watchdog_budget"
+
+simulation:
+  world_file: p1_ackermann/worlds/p1_ackermann.world
+  physics_engine: ode
+  max_step_size_s: 0.001
+  real_time_update_rate_hz: 1000
+  random_seed: 202604
+
+plugins:
+  ackermann_drive: libgazebo_ros_ackermann_drive.so
+  joint_state_publisher: libgazebo_ros_joint_state_publisher.so
+  truth_oracle: libgazebo_ros_p3d.so
+  truth_publishes_tf: false
+  business_world_pose_odometry: false

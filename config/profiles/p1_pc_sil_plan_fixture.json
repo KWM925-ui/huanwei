@@ -1,0 +1,59 @@
+{
+  "schema_version": {
+    "major": 1,
+    "minor": 0,
+    "patch": 0
+  },
+  "plan_id": "00000000-0000-4000-8000-000000000101",
+  "revision": 1,
+  "source_text_hash": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "map": {
+    "map_id": "00000000-0000-4000-8000-000000000201",
+    "revision": 1,
+    "frame_id": "map",
+    "artifact_hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "policy_version": "P1-FIXTURE-1",
+  "steps": [
+    {
+      "step_id": "00000000-0000-4000-8000-000000000301",
+      "step_index": 0,
+      "step_type": 4,
+      "wait": {
+        "condition_type": 1,
+        "timeout": {
+          "sec": 1,
+          "nanosec": 0
+        },
+        "state_key": ""
+      }
+    },
+    {
+      "step_id": "00000000-0000-4000-8000-000000000302",
+      "step_index": 1,
+      "step_type": 5,
+      "return_home": {
+        "home_id": "default_home",
+        "failure_policy_id": "operator_stop"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from_step_id": "00000000-0000-4000-8000-000000000301",
+      "to_step_id": "00000000-0000-4000-8000-000000000302",
+      "trigger": 1,
+      "terminal": false,
+      "max_visits": 1
+    },
+    {
+      "from_step_id": "00000000-0000-4000-8000-000000000302",
+      "to_step_id": "00000000-0000-0000-0000-000000000000",
+      "trigger": 1,
+      "terminal": true,
+      "max_visits": 1
+    }
+  ],
+  "evidence_refs": [],
+  "plan_hash": "sha256:1036ee1227d67a40c4960ea96ab9c9a98bcfecaffecafc9bee5272efcaa11d8b"
+}

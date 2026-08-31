@@ -1,0 +1,5 @@
+/**:
+  ros__parameters:
+    # Safety leases use a 75 ms source-age cap; 50 Hz keeps the Gazebo
+    # simulation clock below that cap while retaining the fixed P1 physics.
+    publish_rate: 50.0

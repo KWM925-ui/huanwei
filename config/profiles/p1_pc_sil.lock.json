@@ -5,7 +5,7 @@
   "manifest_tree": {
     "algorithm": "sha256(canonical-json([{path,sha256}]))",
     "file_count": 6,
-    "sha256": "57de758ae5cd3dfd29798b8f4d9a8b2d50c59585996d13e47b2ccb38d720b94e"
+    "sha256": "4d8990cf8152eceeb44ba51069164ed84d3b3850b5cd8acbe1912426d36935ea"
   },
-  "config_hash": "22705b96418484ae245a574896dabfd4ad6005215c8d9b1201553ec1802479fa"
+  "config_hash": "b82646da6f047b2e8ebedf503907e4b95e636e4e549860fbf30de6e241a37d58"
 }

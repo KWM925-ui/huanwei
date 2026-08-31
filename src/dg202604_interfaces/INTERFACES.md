@@ -1,6 +1,6 @@
 # Interface Inventory
 
-This revision contains 59 messages, 4 services, and 1 action.
+This revision contains 67 messages, 5 services, and 5 actions.
 
 ## Common metadata and result types
 
@@ -22,6 +22,14 @@ This revision contains 59 messages, 4 services, and 1 action.
 ## Mission, readiness, and safety
 
 - `MissionPlanRef.msg`
+- `MissionPlan.msg`
+- `MissionStep.msg`
+- `MissionEdge.msg`
+- `NavigateStep.msg`
+- `CoverageCleanStep.msg`
+- `CleanTargetStep.msg`
+- `WaitStep.msg`
+- `ReturnHomeStep.msg`
 - `MissionState.msg`
 - `ExecutionAuthorization.msg`
 - `MotionLimits.msg`
@@ -34,8 +42,13 @@ This revision contains 59 messages, 4 services, and 1 action.
 - `IncompleteMissionTarget.msg`
 - `SystemReadiness.msg`
 - `MissionControl.srv`
+- `GetMissionPlan.srv`
 - `ResetSafety.srv`
 - `ExecuteMission.action`
+- `NavigateToPose.action`
+- `FollowTrajectory.action` (navigation_executor -> trajectory_controller internal boundary)
+- `ExecuteCoverage.action`
+- `CleanTarget.action`
 
 ## Vehicle command chain
 

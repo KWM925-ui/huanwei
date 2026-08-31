@@ -15,6 +15,7 @@ from ..core.identity_clock import (
     ClockGuard,
     ClockState,
     IdentitySnapshot,
+    MonotonicMessageGuard,
     SessionState,
 )
 from ..core.profile import ProfileConfig, ProfileError
@@ -47,6 +48,9 @@ class ClockMonitor(LifecycleNode):
         # override before the constructor runs. Do not declare it twice.
         if not self.has_parameter("use_sim_time"):
             self.declare_parameter("use_sim_time", True)
+        # 仅供显式 paused-SIL 编排使用。宽限期间时钟仍报告
+        # WAITING_FOR_ADVANCE，绝不会产生 readiness 或运动许可。
+        self.declare_parameter("startup_grace_s", 5.0)
         self._profile: ProfileConfig | None = None
         self._guard: ClockGuard | None = None
         self._identity: IdentitySnapshot | None = None
@@ -57,9 +61,21 @@ class ClockMonitor(LifecycleNode):
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
         self._sequence = 0
         self._active = False
+        self._activated_steady_ns: int | None = None
+        self._startup_grace_ns = 0
+        # producer 重启且旧 session 被退休后，ClockGuard 的旧观测也必须
+        # 明确清除。该标志一直保持到收到可接受的新 session 并完成重置，
+        # 防止 ``_identity=None`` 让后续 session 误走首次启动分支。
+        self._clock_guard_reset_required = False
         # Every publishing process owns its own boot ID. The session manager's
         # boot ID is never copied into a clock_monitor message.
         self._producer_boot_id = uuid.uuid4()
+        # 仅记录 ClockGuard/authority 状态的变化，帮助定位仿真启动和
+        # session 轮换顺序；诊断不参与时钟或安全判定。
+        self._last_diagnostic_state: tuple[object, int, int, int] | None = None
+        # session_manager 是本节点唯一的会话 authority。对其输入也做
+        # boot/sequence 过滤，避免延迟旧心跳回滚 ClockGuard 的 identity。
+        self._session_message_guard = MonotonicMessageGuard()
 
     def on_configure(self, state: State) -> TransitionCallbackReturn:
         # The explicit /clock subscription is intentional: rclpy's time source
@@ -67,12 +83,17 @@ class ClockMonitor(LifecycleNode):
         try:
             if self.get_parameter("use_sim_time").value is not True:
                 raise ProfileError("P1 requires use_sim_time=true")
+            startup_grace_s = float(self.get_parameter("startup_grace_s").value)
+            if startup_grace_s < 0.0:
+                raise ProfileError("startup_grace_s must be non-negative")
+            self._startup_grace_ns = int(startup_grace_s * 1_000_000_000)
             self._profile = ProfileConfig.load(
                 package_profile_paths()[0],
                 Path(self.get_parameter("profile_path").value),
                 Path(self.get_parameter("profile_lock_path").value),
             )
             self._guard = ClockGuard(self._profile.clock_stall_timeout_ns)
+            self._clock_guard_reset_required = False
             self._publisher = self.create_lifecycle_publisher(
                 ClockStatus,
                 "system/clock_status",
@@ -97,25 +118,46 @@ class ClockMonitor(LifecycleNode):
         result = super().on_activate(state)
         self._active = result == TransitionCallbackReturn.SUCCESS
         if self._active:
+            self._activated_steady_ns = self._steady_clock.now().nanoseconds
             self._publish_status()
         return result
 
     def on_deactivate(self, state: State) -> TransitionCallbackReturn:
         self._active = False
+        self._activated_steady_ns = None
         return super().on_deactivate(state)
 
     def on_cleanup(self, state: State) -> TransitionCallbackReturn:
         self._active = False
+        self._activated_steady_ns = None
         if self._timer is not None:
             self.destroy_timer(self._timer)
             self._timer = None
         self._publisher = None
+        self._session_message_guard.reset()
+        self._clock_guard_reset_required = False
         return super().on_cleanup(state)
 
     def _on_session(self, message: TransportSessionState) -> None:
         # Only the session manager can provide the run/channel IDs. This node
         # combines those IDs with its own producer_boot_id for its output.
         previous = self._identity
+        authority_boot_id = uuid_from_msg(message.context.producer_boot_id)
+        sequence = int(message.context.sequence)
+        raw_epoch = (
+            uuid_from_msg(message.context.run_id),
+            uuid_from_msg(message.context.channel_session_id),
+        )
+        if not self._session_message_guard.accept(authority_boot_id, sequence, raw_epoch):
+            # 旧/重复 session 只丢弃，不改变现有 ClockGuard 状态；安全消费
+            # 者仍会依据当前有效租约和 steady 新鲜度 fail-closed。
+            if self._session_message_guard.same_epoch_restart(authority_boot_id, raw_epoch):
+                # authority producer 重启但未轮换 session 时，不能继续发布
+                # 旧 identity 的 HEALTHY；当前 epoch 退休并等待新会话。
+                self._session_message_guard.retire_current_epoch()
+                self._identity = None
+                self._clock_guard_reset_required = True
+            return
         incoming = IdentitySnapshot(
             run_id=uuid_from_msg(message.context.run_id),
             producer_boot_id=self._producer_boot_id,
@@ -130,7 +172,11 @@ class ClockMonitor(LifecycleNode):
                 previous.run_id != incoming.run_id
                 or previous.channel_session_id != incoming.channel_session_id
             )
-            if session_changed:
+            # ``previous`` 在 producer 重启路径中会被清空；不能因此把
+            # 新 session 当成首次启动，否则旧 ClockGuard 观测/锁存会跨
+            # session 残留。只有成功重置后才清除该待处理标志。
+            reset_required = self._clock_guard_reset_required
+            if session_changed or reset_required:
                 try:
                     if self._guard.snapshot().state in {
                         ClockState.STALL_LATCHED,
@@ -140,6 +186,8 @@ class ClockMonitor(LifecycleNode):
                         self._guard.rearm(incoming)
                     else:
                         self._guard.reset_for_new_session(incoming)
+                    if reset_required:
+                        self._clock_guard_reset_required = False
                 except RuntimeError as exc:
                     self.get_logger().warning(f"clock session reset rejected: {exc}")
         self._identity = incoming
@@ -154,14 +202,30 @@ class ClockMonitor(LifecycleNode):
         stamp_ns = message.clock.sec * 1_000_000_000 + message.clock.nanosec
         steady_ns = self._steady_clock.now().nanoseconds
         self._guard.observe(stamp_ns, steady_ns, self._identity)
-        self._publish_status()
+        # Do not publish a full ClockStatus for every Gazebo sample.  The
+        # steady-clock timer below emits the health lease at 20 Hz, while this
+        # callback keeps the guard's per-sample ordering and back-jump checks.
+        # A newly latched state is therefore visible within one timer period,
+        # still inside the 100 ms consumer freshness contract.
 
     def _check_clock(self) -> None:
         # This callback runs even when no /clock sample arrives. It is the
         # mechanism that detects a silent simulator rather than only a jump.
         if self._guard is None or self._identity is None or not self._identity.ready:
             return
-        self._guard.tick(self._steady_clock.now().nanoseconds, self._identity)
+        now_steady_ns = self._steady_clock.now().nanoseconds
+        # paused-SIL 编排可以在节点全部激活后才解除 Gazebo。宽限期间只
+        # 保持 WAITING_FOR_ADVANCE，不把“尚未开始仿真”误判为运行期 stall；
+        # readiness 和 SafetyPermit 仍然保持拒绝。宽限结束后恢复原有
+        # ClockGuard watchdog 和锁存语义。
+        if (
+            self._activated_steady_ns is not None
+            and now_steady_ns - self._activated_steady_ns < self._startup_grace_ns
+            and self._guard.snapshot().state is ClockState.WAITING_FOR_ADVANCE
+        ):
+            self._publish_status()
+            return
+        self._guard.tick(now_steady_ns, self._identity)
         self._publish_status()
 
     def _publish_status(self) -> None:
@@ -177,6 +241,24 @@ class ClockMonitor(LifecycleNode):
         effective_state = snapshot.state
         if authority_count != 1 and snapshot.state is ClockState.HEALTHY:
             effective_state = ClockState.MODE_INVALID
+        diagnostic_state = (
+            effective_state,
+            snapshot.last_ros_time_ns or 0,
+            snapshot.last_steady_time_ns or 0,
+            authority_count,
+        )
+        if (
+            self._last_diagnostic_state is None
+            or diagnostic_state[0] != self._last_diagnostic_state[0]
+            or diagnostic_state[3] != self._last_diagnostic_state[3]
+        ):
+            self.get_logger().info(
+                "clock status transition: "
+                f"state={effective_state.value} ros_ns={diagnostic_state[1]} "
+                f"steady_ns={diagnostic_state[2]} authorities={authority_count} "
+                f"recovery={snapshot.recovery}"
+            )
+        self._last_diagnostic_state = diagnostic_state
         self._sequence += 1
         message = ClockStatus()
         set_context(

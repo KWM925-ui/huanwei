@@ -36,6 +36,124 @@ class IdentitySnapshot:
         return self.state is SessionState.READY
 
 
+@dataclass(frozen=True)
+class ProducerCursor:
+    """一个消息流当前被信任的生产者、序列和会话组合。"""
+
+    producer_boot_id: uuid.UUID
+    sequence: int
+    epoch: tuple[uuid.UUID, uuid.UUID]
+
+
+class MonotonicMessageGuard:
+    """阻止旧 writer 或乱序消息回灌到当前缓存。
+
+    接收端不能只依赖 DDS 的可靠传输和单个 ``sequence`` 字段：生产进程
+    重启后 sequence 可能从 1 重新开始，旧 writer 的延迟样本也可能在新
+    writer 之后抵达。本守卫把 ``producer_boot_id``、``sequence`` 和
+    ``(run_id, channel_session_id)`` 作为一个不可回退的游标：
+
+    * 同一生产者/会话只接受严格递增序列；
+    * 生产者 boot 变化但会话不变时拒绝（必须先轮换会话）；
+    * 接受新会话后，之前见过的整个 epoch 永久退休，迟到旧包即使来自
+      已重启的 writer 也不能再次成为当前状态。
+
+    ``accept`` 只做身份与顺序判断，不替代消息自身的 TTL、时间质量和
+    业务字段校验；任何返回 ``False`` 的样本都应被调用方丢弃或保持安全。
+    """
+
+    def __init__(self) -> None:
+        self._cursor: ProducerCursor | None = None
+        # epoch 一旦被替换就永久退休，与旧 writer 的 boot ID 无关；否则
+        # 一个新 boot 携带旧 session UUID 仍可能绕过组合键检查。
+        self._retired_epochs: set[tuple[uuid.UUID, uuid.UUID]] = set()
+
+    @property
+    def cursor(self) -> ProducerCursor | None:
+        return self._cursor
+
+    def reset(self) -> None:
+        """在节点重新配置或明确开始新的本地消费周期时清空游标。"""
+
+        self._cursor = None
+        self._retired_epochs.clear()
+
+    def retire_current_epoch(self) -> None:
+        """因检测到 producer 重启而永久撤销当前 epoch。"""
+
+        if self._cursor is not None:
+            self._retired_epochs.add(self._cursor.epoch)
+
+    def same_epoch_restart(
+        self,
+        producer_boot_id: uuid.UUID,
+        epoch: tuple[uuid.UUID, uuid.UUID],
+    ) -> bool:
+        """判断新 boot 是否试图在旧会话内接管同一条消息流。"""
+
+        cursor = self._cursor
+        return bool(
+            cursor is not None
+            and _valid_producer_boot(producer_boot_id)
+            and _valid_epoch_tuple(epoch)
+            and producer_boot_id != cursor.producer_boot_id
+            and epoch == cursor.epoch
+        )
+
+    def accept(
+        self,
+        producer_boot_id: uuid.UUID,
+        sequence: int,
+        epoch: tuple[uuid.UUID, uuid.UUID],
+    ) -> bool:
+        """接受一个新的身份游标；旧、重复或非法样本返回 ``False``。"""
+
+        if (
+            not _valid_producer_boot(producer_boot_id)
+            or type(sequence) is not int
+            or sequence <= 0
+            or not _valid_epoch_tuple(epoch)
+        ):
+            return False
+        if epoch in self._retired_epochs:
+            return False
+
+        cursor = self._cursor
+        if cursor is None:
+            self._cursor = ProducerCursor(producer_boot_id, sequence, epoch)
+            return True
+
+        if producer_boot_id == cursor.producer_boot_id and epoch == cursor.epoch:
+            if sequence <= cursor.sequence:
+                return False
+            self._cursor = ProducerCursor(producer_boot_id, sequence, epoch)
+            return True
+
+        # 同一 channel session 内出现新的 producer boot，说明生产者重启
+        # 但 authority 没有轮换会话。拒绝并保持旧游标，避免新旧 writer
+        # 互相覆盖；调用方可据此清空业务缓存并等待新的 session。
+        if epoch == cursor.epoch:
+            return False
+
+        # 会话已变化：退休整个旧 epoch，再接受新组合。之后即使旧包由
+        # 已重启的 writer 携带另一个 boot ID 延迟到达，也不能回灌。
+        self._retired_epochs.add(cursor.epoch)
+        self._cursor = ProducerCursor(producer_boot_id, sequence, epoch)
+        return True
+
+
+def _valid_producer_boot(value: uuid.UUID) -> bool:
+    return isinstance(value, uuid.UUID) and value != ZERO_UUID
+
+
+def _valid_epoch_tuple(value: tuple[uuid.UUID, uuid.UUID]) -> bool:
+    return (
+        isinstance(value, tuple)
+        and len(value) == 2
+        and all(isinstance(item, uuid.UUID) and item != ZERO_UUID for item in value)
+    )
+
+
 class RunSessionAuthority:
     """The session-manager-owned authority for run and channel session IDs.
 
